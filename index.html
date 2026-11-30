@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>机・椅子 移動計画ツール</title>
-  <link rel="stylesheet" href="style.css?v=20261130-3">
+  <link rel="stylesheet" href="style.css?v=20261130-4">
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -16,9 +16,9 @@
         <div class="login-icon" aria-hidden="true">🪑</div>
       </div>
       <h1 id="login-title">机・椅子 移動計画ツール</h1>
-      <p>職員IDとパスワードでログインすると、学校の共有データを開けます。</p>
-      <label for="staff-id">職員ID</label>
-      <input id="staff-id" name="staffId" type="text" maxlength="128" autocapitalize="none" spellcheck="false" autocomplete="username" required autofocus>
+      <p>共用メールアドレスとパスワードでログインすると、学校の共有データを開けます。</p>
+      <label for="shared-email">共用メールアドレス</label>
+      <input id="shared-email" name="email" type="email" maxlength="254" autocapitalize="none" spellcheck="false" autocomplete="username" required autofocus>
       <label for="staff-password">パスワード</label>
       <input id="staff-password" name="password" type="password" autocomplete="current-password" required>
       <p id="login-error" class="login-error" role="alert" hidden></p>
@@ -66,9 +66,9 @@
   </main>
   </div>
 
-  <script src="data.js?v=20261130-3"></script>
-  <script src="firebase.js?v=school-20261130-3"></script>
-  <script src="inventory.js?v=20261130-3"></script>
-  <script src="app.js?v=20261130-3"></script>
+  <script src="data.js?v=20261130-4"></script>
+  <script src="firebase.js?v=school-20261130-4"></script>
+  <script src="inventory.js?v=20261130-4"></script>
+  <script src="app.js?v=20261130-4"></script>
 </body>
 </html>

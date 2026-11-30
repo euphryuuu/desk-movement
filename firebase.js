@@ -13,33 +13,12 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const auth = firebase.auth();
-const STAFF_LOGIN_URL = `https://asia-northeast1-${firebaseConfig.projectId}.cloudfunctions.net/staffLogin`;
-
 function sharedLoginMessage(error) {
-  if (error.code === "staff/forbidden") return "この職員アカウントには共有データのアクセス権がありません。";
-  if (error.code === "staff/rate-limit") return "ログインの試行回数が上限に達しました。時間をおいてお試しください。";
-  if (error.code === "staff/unavailable") return "職員IDの認証サービスに接続できません。管理者に連絡してください。";
-  return "ログインできませんでした。職員IDとパスワードを確認してください。";
+  if (error.code === "auth/too-many-requests") return "ログインの試行回数が上限に達しました。時間をおいてお試しください。";
+  if (error.code === "auth/network-request-failed") return "ログインサービスに接続できません。通信状態を確認してください。";
+  return "ログインできませんでした。共用メールアドレスとパスワードを確認してください。";
 }
 
-async function signInShared(staffId, password) {
-  const fail = code => Object.assign(new Error(code), {code});
-  let response;
-  try {
-    response = await fetch(STAFF_LOGIN_URL, {
-      method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({staffId, password})
-    });
-  } catch {
-    throw fail("staff/unavailable");
-  }
-  if (response.status === 401) throw fail("staff/invalid");
-  if (response.status === 403) throw fail("staff/forbidden");
-  if (response.status === 429) throw fail("staff/rate-limit");
-  if (!response.ok) throw fail("staff/unavailable");
-  const {token} = await response.json();
-  return auth.signInWithCustomToken(token);
-}
 const sharedRef = db.ref("/plannerData");
 const stateKeys = ["rooms", "stocks", "aiPlan", "aiPlanRooms", "aiPlanStock", "layoutOld", "layoutNew", "stairs"];
 let defaults;
@@ -184,15 +163,10 @@ function startFirebaseSync() {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (submit.disabled) return;
-    const id = form.elements.staffId.value.trim();
-    if (!id) {
-      setError("職員IDを入力してください。");
-      return;
-    }
     setError("");
     submit.disabled = true;
     try {
-      await signInShared(id, form.elements.password.value);
+      await auth.signInWithEmailAndPassword(form.elements.email.value.trim(), form.elements.password.value);
       form.elements.password.value = "";
     } catch (reason) {
       setError(sharedLoginMessage(reason));
@@ -212,7 +186,7 @@ function startFirebaseSync() {
     }
   });
 
-  auth.onAuthStateChanged(async user => {
+  auth.onAuthStateChanged(user => {
     const session = ++sharedSession;
     stopShared?.();
     stopShared = undefined;
@@ -224,21 +198,6 @@ function startFirebaseSync() {
     document.querySelectorAll(".panel").forEach(panel => panel.replaceChildren());
     submit.disabled = Boolean(user);
     if (!user) return;
-
-    try {
-      const token = await user.getIdTokenResult();
-      if (session !== sharedSession) return;
-      if (token.signInProvider !== "custom") {
-        await auth.signOut();
-        return;
-      }
-    } catch {
-      if (session === sharedSession) {
-        setError("ログインを確認できませんでした。再度お試しください。");
-        await auth.signOut().catch(() => { submit.disabled = false; });
-      }
-      return;
-    }
 
     const listener = sharedRef.on("value", snap => {
       if (session !== sharedSession || pendingWrites) return;
