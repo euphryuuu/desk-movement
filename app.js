@@ -27,6 +27,14 @@ function showToast(msg) {
 let currentTab = 8;
 function goTab(n) {
   currentTab = n;
+  const countOnly = n === 9;
+  const picking = n === 8;
+  document.getElementById("tabs").hidden = picking;
+  document.getElementById("workspace-back").hidden = !countOnly;
+  document.getElementById("reset-button").hidden = picking || countOnly;
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.hidden = countOnly ? Number(tab.dataset.tab) !== 9 : Number(tab.dataset.tab) === 9;
+  });
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", +t.dataset.tab === n));
   document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
   document.getElementById(`panel-${n}`).classList.add("active");
@@ -35,7 +43,7 @@ function goTab(n) {
 function renderAll() { renderPanel(currentTab); }
 function renderPanel(n) {
   if(n===1) renderPanel1();
-  if(n===2 || n===9 || n===10) renderInventoryPanel(n);
+  if(n===2 || n===9) renderInventoryPanel(n);
   if(n===8) renderWorkspacePicker();
   if(n===3) renderPanel3();
   if(n===4) renderPanel4();
@@ -833,6 +841,7 @@ function resetAll(){
 // Init
 // ══════════════════════════════════════
 function setupAppControls() {
+  document.getElementById("workspace-back").addEventListener("click", () => goTab(8));
   document.getElementById("save-button").addEventListener("click", () => {
     const form = document.querySelector(".panel.active .inventory-form, #panel-6.active .room-management, #panel-7.active form[data-dirty]");
     if (form) {
@@ -845,7 +854,10 @@ function setupAppControls() {
   });
   document.getElementById("reset-button").addEventListener("click", resetAll);
   document.querySelectorAll(".tab").forEach(tab => {
-    tab.addEventListener("click", () => goTab(Number(tab.dataset.tab)));
+    tab.addEventListener("click", () => {
+      const destination = Number(tab.dataset.tab);
+      if (destination !== currentTab) goTab(destination);
+    });
   });
 }
 

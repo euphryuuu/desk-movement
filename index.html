@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>机・椅子 移動計画ツール</title>
-  <link rel="stylesheet" href="style.css?v=20261130-4">
+  <link rel="stylesheet" href="style.css?v=20261130-5">
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -35,13 +35,15 @@
       <p><span class="sync-dot" id="syncDot"></span><span id="syncLabel">オフライン</span></p>
     </div>
     <div id="header-btns">
+      <button class="hbtn" id="workspace-back" type="button" hidden>作業選択に戻る</button>
       <button class="hbtn green" id="save-button" type="button"><span aria-hidden="true">💾</span> 保存</button>
       <button class="hbtn" id="shared-logout" type="button">ログアウト</button>
       <button class="hbtn" id="reset-button">🗑</button>
     </div>
   </div>
 
-  <nav id="tabs" aria-label="作業手順">
+  <nav id="tabs" aria-label="作業手順" hidden>
+    <button class="tab" data-tab="9" hidden><span class="tab-num">2</span>数入力</button>
     <button class="tab active" data-tab="8"><span class="tab-num">⌂</span>作業選択</button>
     <button class="tab" data-tab="1" style="--active-color:#c0392b"><span class="tab-num">1</span>教室・人数</button>
     <button class="tab" data-tab="2" style="--active-color:#c0392b"><span class="tab-num">2</span>在庫入力</button>
@@ -55,7 +57,6 @@
   <main id="main">
     <div id="panel-8" class="panel active"></div>
     <div id="panel-9" class="panel"></div>
-    <div id="panel-10" class="panel"></div>
     <div id="panel-1" class="panel"></div>
     <div id="panel-2" class="panel"></div>
     <div id="panel-3" class="panel"></div>
@@ -68,7 +69,7 @@
 
   <script src="data.js?v=20261130-4"></script>
   <script src="firebase.js?v=school-20261130-4"></script>
-  <script src="inventory.js?v=20261130-4"></script>
-  <script src="app.js?v=20261130-4"></script>
+  <script src="inventory.js?v=20261130-5"></script>
+  <script src="app.js?v=20261130-5"></script>
 </body>
 </html>

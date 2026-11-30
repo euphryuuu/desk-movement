@@ -53,40 +53,65 @@ function usableStock(stock, item) {
 
 function renderInventoryPanel(panelNumber) {
   const panel = document.getElementById(`panel-${panelNumber}`);
-  const coordinator = panelNumber === 10;
-  const all = panelNumber === 2 || coordinator;
+  const all = panelNumber === 2;
+  const scrollPositions = [...panel.querySelectorAll(".inventory-scroll")].map(table => [table.scrollLeft, table.scrollTop]);
   const rooms = orderedRooms();
   const form = h("form", {className:"inventory-form"});
   const notice = h("p", {className:"room-management-error", role:"alert"});
   const edits = [];
   const markDirty = () => { form.dataset.dirty = "true"; notice.textContent = ""; };
   form.addEventListener("input", markDirty);
-  const sizes = [...new Set([...SIZES, ...STATE.stocks.flatMap(stock =>
+  const sizes = [...new Set([...SIZES.filter(size => size !== "廃棄"), ...STATE.stocks.flatMap(stock =>
     STOCK_FIELDS.flatMap(field => [...stockCounts(stock[field]).keys()]))])];
   const sizeLabel = size => size === "廃棄" ? size : size + "号";
   const roomLabel = (room, next) => next ? room.nw || `未設定（旧：${room.old}）` : room.old;
 
-  function countTable(field, item, next) {
+  function countCells(room, field, item, next) {
+    if (next && room.type !== "normal") {
+      return [h("td", {colspan:String(sizes.length), className:"inventory-not-applicable"}, "対象外")];
+    }
+    const original = stockCounts(getStock(room.id)[field]);
+    const name = roomLabel(room, next);
+    return sizes.map(size => {
+      const input = h("input", {type:"number", min:"0", max:String(Number.MAX_SAFE_INTEGER), step:"1",
+        inputmode:"numeric", value:original.get(size) ?? "", "aria-label":`${room.floor} ${name} ${STOCK_LABELS[item]} ${sizeLabel(size)}`});
+      edits.push({
+        roomId:room.id, field, original:new Map([[size, original.get(size)]]),
+        read:() => new Map([[size, input.value === "" ? undefined : input.valueAsNumber]])
+      });
+      return h("td", {className:next ? "inventory-next" : "inventory-current"}, input);
+    });
+  }
+
+  function countTable(item) {
+    const label = STOCK_LABELS[item];
+    const sizeHeadings = group => sizes.map(size => h("th", {scope:"col", className:group}, sizeLabel(size)));
+    const head = h("thead", {},
+      h("tr", {},
+        h("th", {rowspan:"2", scope:"col", className:"inventory-old-room"}, "旧教室"),
+        h("th", {colspan:String(sizes.length), scope:"colgroup", className:"inventory-current"}, "現在の在庫"),
+        all ? h("th", {colspan:String(sizes.length + 1), scope:"colgroup", className:"inventory-next"}, "新年度の必要数") : null,
+        h("th", {rowspan:"2", scope:"col", className:"inventory-discard"}, "廃棄予定")),
+      h("tr", {}, ...sizeHeadings("inventory-current"),
+        ...(all ? [h("th", {scope:"col", className:"inventory-next"}, "新教室"), ...sizeHeadings("inventory-next")] : [])));
     const body = h("tbody");
     for (const room of rooms) {
-      if (next && room.type !== "normal") continue;
-      const original = stockCounts(getStock(room.id)[field]);
-      const name = roomLabel(room, next);
-      const cells = sizes.map(size => {
-        const input = h("input", {type:"number", min:"0", max:String(Number.MAX_SAFE_INTEGER), step:"1",
-          inputmode:"numeric", value:original.get(size) ?? "", "aria-label":`${room.floor} ${name} ${STOCK_LABELS[item]} ${sizeLabel(size)}`});
-        edits.push({
-          roomId:room.id, field, original:new Map([[size, original.get(size)]]),
-          read:() => new Map([[size, input.value === "" ? undefined : input.valueAsNumber]])
-        });
-        return h("td", {}, input);
-      });
-      body.appendChild(h("tr", {}, h("th", {scope:"row"}, name, h("small", {}, room.floor)), ...cells));
+      body.appendChild(h("tr", {},
+        h("th", {scope:"row", className:"inventory-old-room"}, room.old, h("small", {}, room.floor)),
+        ...countCells(room, CURRENT_FIELDS[item], item, false),
+        ...(all ? [h("th", {scope:"row", className:"inventory-next"}, roomLabel(room, true)), ...countCells(room, NEED_FIELDS[item], item, true)] : []),
+        h("td", {className:"inventory-discard"}, discardEditor(room, DISCARD_FIELDS[item], item))));
     }
-    return div("inventory-scroll", h("table", {className:"inventory-table"},
-      h("caption", {}, STOCK_LABELS[item]),
-      h("thead", {}, h("tr", {}, h("th", {scope:"col"}, next ? "新教室" : "旧教室"),
-        ...sizes.map(size => h("th", {scope:"col"}, sizeLabel(size))))), body));
+    const column = width => h("col", {style:{width:width + "px"}});
+    const counts = () => h("colgroup", {}, ...sizes.map(() => column(48)));
+    const table = h("table", {className:"inventory-table", "aria-label":`${label}の在庫と廃棄予定`,
+      style:{minWidth:(110 + 48 * sizes.length + (all ? 110 + 48 * sizes.length : 0) + 190) + "px"}},
+      h("colgroup", {}, column(110)), counts(),
+      all ? h("colgroup", {}, column(110), ...sizes.map(() => column(48))) : null,
+      h("colgroup", {}, column(190)), head, body);
+    return h("section", {className:"inventory-section"},
+      h("h3", {}, label),
+      div("inventory-scroll", table));
   }
 
   function discardEditor(room, field, item) {
@@ -115,7 +140,7 @@ function renderInventoryPanel(panelNumber) {
       }
       return result;
     }});
-    return div("inventory-discard-item", h("h4", {}, STOCK_LABELS[item]), entries,
+    return div("inventory-discard-item", entries,
       h("button", {type:"button", className:"btn ghost", onClick:() => {
         add();
         markDirty();
@@ -123,18 +148,8 @@ function renderInventoryPanel(panelNumber) {
       }}, "＋ 廃棄を追加"));
   }
 
-  const current = h("section", {className:"inventory-section"}, h("h3", {}, "現在の在庫"),
-    h("p", {}, "廃棄予定分も含めた実数を入力します。空欄は未確認、0は確認済みです。"),
-    ...CURRENT_FIELDS.map((field, item) => countTable(field, item, false)));
-  const discards = h("section", {className:"inventory-section"}, h("h3", {}, "廃棄予定"));
-  for (const room of rooms) {
-    discards.appendChild(h("details", {className:"inventory-room-discard"},
-      h("summary", {}, `${room.old}（${room.floor}）`),
-      div("inventory-discard-grid", ...DISCARD_FIELDS.map((field, item) => discardEditor(room, field, item)))));
-  }
-  form.append(current, discards);
-  if (all) form.appendChild(h("section", {className:"inventory-section"}, h("h3", {}, "新年度の必要数"),
-    ...NEED_FIELDS.map((field, item) => countTable(field, item, true))));
+  form.append(h("p", {className:"inventory-instructions"}, "現在の台数は廃棄予定分も含めて入力します。空欄は未確認、0は確認済みです。"),
+    ...STOCK_LABELS.map((_, item) => countTable(item)));
 
   form.addEventListener("submit", event => {
     event.preventDefault();
@@ -168,7 +183,10 @@ function renderInventoryPanel(panelNumber) {
   });
   form.append(notice, h("button", {type:"submit", className:"btn layout-save"}, "変更を保存"));
   panel.replaceChildren(h("header", {className:"layout-heading"}, h("h2", {},
-    coordinator ? "取りまとめ担当者用" : panelNumber === 2 ? "在庫入力" : "机・椅子の数を入力")), form);
+    all ? "在庫入力" : "机・椅子の数を入力")), form);
+  panel.querySelectorAll(".inventory-scroll").forEach((table, index) => {
+    if (scrollPositions[index]) table.scrollTo(...scrollPositions[index]);
+  });
 }
 
 function renderWorkspacePicker() {
@@ -176,6 +194,6 @@ function renderWorkspacePicker() {
     div("workspace-choices",
       h("button", {className:"workspace-choice", type:"button", onClick:() => goTab(9)},
         h("strong", {}, "机・椅子の数を入力"), h("span", {}, "教室ごとの台数と廃棄予定")),
-      h("button", {className:"workspace-choice", type:"button", onClick:() => goTab(10)},
+      h("button", {className:"workspace-choice", type:"button", onClick:() => goTab(1)},
         h("strong", {}, "取りまとめ担当者用"), h("span", {}, "現在の在庫の確認と新年度の必要数"))));
 }

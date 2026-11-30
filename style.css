@@ -288,15 +288,14 @@ input, select, button, textarea { font-family: inherit; }
   }
   #panel-1 .floor-body .card { margin-bottom:0; }
 
-  .panel.active#panel-2, .panel.active#panel-3 {
+  .panel.active#panel-3 {
     display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px;
     align-items:start;
   }
-  #panel-2 > .info-box, #panel-2 > .btn-row,
   #panel-3 > .summary-grid, #panel-3 > .info-box, #panel-3 > .btn-row {
     grid-column:1 / -1;
   }
-  #panel-2 > .card, #panel-3 > .card { margin-bottom:0; }
+  #panel-3 > .card { margin-bottom:0; }
   .ai-board { grid-template-columns:repeat(2, minmax(0, 1fr)); }
 }
 
@@ -360,17 +359,28 @@ input, select, button, textarea { font-family: inherit; }
 .inventory-form, .inventory-section { display:grid; gap:12px; }
 .inventory-section { padding:14px; border:1px solid #cbdad5; border-radius:10px; background:#fff; min-width:0; }
 .inventory-section h3 { color:#183c3a; font-size:17px; }
-.inventory-scroll { overflow-x:auto; }
-.inventory-table { border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed; min-width:760px; font-size:13px; }
-.inventory-table caption { text-align:left; font-weight:800; padding:0 0 5px; }
-.inventory-table th, .inventory-table td { padding:5px; border-bottom:1px solid #dce6e3; }
-.inventory-table thead, .inventory-table th { background:#edf4f2; }
-.inventory-table tr > :first-child { position:sticky; left:0; width:145px; text-align:left; overflow-wrap:anywhere; }
+#tabs[hidden], #tabs .tab[hidden] { display:none; }
+.inventory-instructions { color:#536867; font-size:13px; }
+.inventory-scroll { overflow:auto; max-height:min(65vh,560px); border:1px solid #dce6e3; border-radius:8px; }
+.inventory-table { border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed; font-size:12px; }
+.inventory-table th, .inventory-table td { padding:4px; border-bottom:1px solid #dce6e3; vertical-align:middle; overflow-wrap:anywhere; }
+.inventory-table thead { position:sticky; top:0; z-index:3; }
+.inventory-table thead th { background:#dceee7; color:#183c3a; }
+.inventory-table thead th.inventory-next { background:#dbe9f7; color:#173a60; }
+.inventory-table thead th.inventory-discard { background:#f8e5db; color:#73361d; }
+.inventory-table .inventory-old-room { position:sticky; left:0; z-index:1; text-align:left; padding-left:8px; background:#edf4f2; box-shadow:1px 0 #d0dfda; }
+.inventory-table thead .inventory-old-room { z-index:2; }
+.inventory-table tbody .inventory-next { background:#f2f7fc; }
+.inventory-table tbody .inventory-discard { background:#fff6f0; padding:5px 7px; }
+.inventory-table tbody tr:nth-child(even) .inventory-current { background:#f5faf8; }
+.inventory-table tbody tr:nth-child(even) .inventory-next { background:#eaf2fb; }
 .inventory-table small { display:block; color:#536867; font-weight:500; }
-.inventory-table input { width:100%; min-width:0; padding:6px 1px; border:1px solid #a6bcb6; border-radius:5px; text-align:center; font-size:16px; }
-.inventory-room-discard > summary { cursor:pointer; padding:8px; background:#edf4f2; }
-.inventory-discard-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:12px; padding:8px; }
-.inventory-discard-item, .inventory-discard-lines { display:grid; justify-items:start; gap:8px; }
-.inventory-discard-line { display:flex; flex-wrap:wrap; gap:6px; }
-
+.inventory-table input { width:100%; min-width:0; padding:5px 1px; border:1px solid #a6bcb6; border-radius:5px; text-align:center; font-size:16px; appearance:textfield; }
+.inventory-table input::-webkit-inner-spin-button { appearance:none; }
+.inventory-table input:focus { outline:2px solid #287b68; outline-offset:1px; }
+.inventory-not-applicable { text-align:center; color:#697a89; background:#f2f7fc; }
+.inventory-discard-item, .inventory-discard-lines { display:grid; justify-items:start; gap:4px; }
+.inventory-discard-lines:empty { display:none; }
+.inventory-discard-line { display:flex; align-items:center; gap:4px; }
+.inventory-discard-line .sel, .inventory-discard-item .btn { font-size:11px; padding:4px; }
 .login-card input + label { margin-top:12px; }
