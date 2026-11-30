@@ -1011,18 +1011,44 @@ function setupPinGate() {
     return;
   }
 
-  form.addEventListener("submit", event => {
+  const submit = form.querySelector('button[type="submit"]');
+  const showError = message => {
+    error.textContent = message;
+    error.hidden = false;
+  };
+  form.addEventListener("submit", async event => {
     event.preventDefault();
-    const enteredPin = input.value.trim().replace(/[^0-9]/g, "");
-    if (enteredPin === PIN_CODE) {
-      sessionStorage.setItem(PIN_SESSION_KEY, "true");
-      openApp();
+    if (submit.disabled) return;
+    error.hidden = true;
+    if (input.value.trim().normalize("NFKC") !== PIN_CODE) {
+      showError("PINコードが違います。");
+      input.value = "";
+      input.focus();
       return;
     }
-    error.textContent = "PINコードが違います。";
-    error.hidden = false;
-    input.value = "";
-    input.focus();
+
+    const email = form.elements.email.value.trim();
+    const password = form.elements.password.value;
+    if (Boolean(email) !== Boolean(password)) {
+      showError("共有ログインにはメールアドレスとパスワードの両方を入力してください。");
+      (email ? form.elements.password : form.elements.email).focus();
+      return;
+    }
+    if (email) {
+      submit.disabled = true;
+      try {
+        await auth.signInWithEmailAndPassword(email, password);
+      } catch {
+        showError(SHARED_LOGIN_ERROR);
+        form.elements.password.focus();
+        return;
+      } finally {
+        submit.disabled = false;
+      }
+    }
+    form.reset();
+    sessionStorage.setItem(PIN_SESSION_KEY, "true");
+    openApp();
   });
 }
 

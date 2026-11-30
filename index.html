@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>机・椅子 移動計画ツール</title>
-  <link rel="stylesheet" href="style.css?v=20261118-9">
+  <link rel="stylesheet" href="style.css?v=20261130-1">
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -19,7 +19,15 @@
       <h1 id="pin-title">机・椅子 移動計画ツール</h1>
       <p>年度替わりの準備を、チームでスムーズに。<br>PINコードを入力して作業を始めます。</p>
       <label for="pin-input">PINコード</label>
-      <input id="pin-input" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]*" maxlength="12" required autofocus>
+      <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9０-９]+" maxlength="12" required autofocus>
+      <fieldset class="pin-shared">
+        <legend>共有ログイン（任意）</legend>
+        <p>共有データを使う場合は、職員アカウントも入力してください。</p>
+        <label for="pin-email">職員のメールアドレス</label>
+        <input id="pin-email" type="email" name="email" autocomplete="username">
+        <label for="pin-password">共有ログイン用パスワード</label>
+        <input id="pin-password" type="password" name="password" autocomplete="current-password">
+      </fieldset>
       <p id="pin-error" class="pin-error" role="alert" hidden></p>
       <button type="submit" class="pin-submit">入室する</button>
     </form>
@@ -76,7 +84,7 @@
   </dialog>
 
   <script src="data.js"></script>
-  <script src="firebase.js?v=school-20261118-6"></script>
-  <script src="app.js?v=20261118-10"></script>
+  <script src="firebase.js?v=school-20261130-1"></script>
+  <script src="app.js?v=20261130-1"></script>
 </body>
 </html>

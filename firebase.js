@@ -13,6 +13,7 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const auth = firebase.auth();
+const SHARED_LOGIN_ERROR = "ログインできませんでした。メールアドレスとパスワード、Firebaseの認証設定を確認してください。";
 const sharedRef = db.ref("/plannerData");
 const stateKeys = ["rooms", "stocks", "aiPlan", "aiPlanRooms", "layoutOld", "layoutNew", "stairs"];
 const localKey = "desk-movement-local-data";
@@ -170,7 +171,7 @@ function startFirebaseSync() {
       form.reset();
       dialog.close();
     } catch {
-      error.textContent = "ログインできませんでした。メールアドレスとパスワード、Firebaseの認証設定を確認してください。";
+      error.textContent = SHARED_LOGIN_ERROR;
     } finally {
       submit.disabled = false;
     }

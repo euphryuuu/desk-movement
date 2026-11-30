@@ -354,3 +354,10 @@ input, select, button, textarea { font-family: inherit; }
 .room-management-remove { justify-self:end; }
 .room-management-removed { background:#fbeeed; }
 .room-management-removed input, .room-management-removed select { opacity:.65; }
+
+.pin-shared { min-width:0; margin-top:16px; padding:12px; border:1px solid #bdcbd2; border-radius:10px; }
+.pin-shared legend { padding:0 5px; color:#35576c; font-size:13px; font-weight:800; }
+.pin-shared p { margin-bottom:10px; color:#536875; font-size:12px; line-height:1.5; }
+.pin-shared input { padding:10px; font-size:16px; font-weight:500; letter-spacing:normal; text-align:left; }
+.pin-shared input + label { margin-top:10px; }
+.pin-submit:disabled { opacity:.65; cursor:wait; }
