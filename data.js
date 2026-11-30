@@ -1,6 +1,3 @@
-// 画面を開くためのPIN。これは簡易的な入室制限であり、Firebase自体の権限管理ではありません。
-const PIN_CODE = "153539";
-
 const SIZES  = ["1","2","3","4","5","6","7","新3.5","新4","新5","廃棄"];
 const FLOORS = ["本校1F","本校2F","本校3F","新校1F","新校2F"];
 const FLOOR_COLORS = {
@@ -15,12 +12,12 @@ const TYPES = {
 
 const mkStock = id => ({
   id,
-  deskLines:         [{size:"4",count:0}],
-  chairLines:        [{size:"4",count:0}],
-  needDeskLines:     [{size:"4",count:0}],
-  needChairLines:    [{size:"4",count:0}],
-  discardDeskLines:  [{size:"4",count:0}],
-  discardChairLines: [{size:"4",count:0}],
+  deskLines:         [],
+  chairLines:        [],
+  needDeskLines:     [],
+  needChairLines:    [],
+  discardDeskLines:  [],
+  discardChairLines: [],
 });
 
 const INIT_ROOMS = [

@@ -3,6 +3,7 @@ let STATE = {
   stocks:     INIT_ROOMS.map(r => mkStock(r.id)),
   aiPlan:     "",
   aiPlanRooms: "",
+  aiPlanStock: "",
   stairs:     {},
   layoutOld:  INIT_LAYOUT_OLD,
   layoutNew:  INIT_LAYOUT_NEW,
@@ -23,7 +24,7 @@ function showToast(msg) {
 // ══════════════════════════════════════
 // Tabs
 // ══════════════════════════════════════
-let currentTab = 1;
+let currentTab = 8;
 function goTab(n) {
   currentTab = n;
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", +t.dataset.tab === n));
@@ -34,7 +35,8 @@ function goTab(n) {
 function renderAll() { renderPanel(currentTab); }
 function renderPanel(n) {
   if(n===1) renderPanel1();
-  if(n===2) renderPanel2();
+  if(n===2 || n===9 || n===10) renderInventoryPanel(n);
+  if(n===8) renderWorkspacePicker();
   if(n===3) renderPanel3();
   if(n===4) renderPanel4();
   if(n===5) renderPanel5();
@@ -73,77 +75,6 @@ function badge(text, bg, color) {
 
 function getStock(id) {
   return STATE.stocks.find(s => s.id === id) || mkStock(id);
-}
-
-function setStock(id, field, li, key, val) {
-  const idx = STATE.stocks.findIndex(s => s.id === id);
-  if(idx < 0) { STATE.stocks.push(mkStock(id)); return setStock(id,field,li,key,val); }
-  STATE.stocks[idx][field][li][key] = val;
-  saveAndSync();
-}
-function addLine(id, field) {
-  const idx = STATE.stocks.findIndex(s => s.id === id);
-  if(idx < 0) { STATE.stocks.push(mkStock(id)); return addLine(id,field); }
-  if(!STATE.stocks[idx][field]) STATE.stocks[idx][field] = [];
-  STATE.stocks[idx][field].push({size:"4",count:0});
-  saveAndSync();
-}
-function removeLine(id, field, li) {
-  const idx = STATE.stocks.findIndex(s => s.id === id);
-  if(idx < 0) return;
-  STATE.stocks[idx][field].splice(li, 1);
-  saveAndSync();
-}
-
-function makeLinesEditor(id, field, label, accentColor, extraClass="") {
-  const st = getStock(id);
-  const lines = st[field] || [{size:"4",count:0}];
-  const box = div("lines-box " + extraClass);
-
-  const title = div("lines-title");
-  title.style.color = accentColor;
-  title.textContent = label;
-  box.appendChild(title);
-
-  lines.forEach((ln, li) => {
-    const row = div("line-row");
-
-    const sel = h("select", {className:"sel"});
-    SIZES.forEach(s => {
-      const opt = h("option", {value:s}, s+"号");
-      if(s === ln.size) opt.selected = true;
-      sel.appendChild(opt);
-    });
-    sel.addEventListener("change", () => { setStock(id,field,li,"size",sel.value); });
-
-    const inp = h("input", {type:"text", className:"inp inp-num", value: ln.count===0?"":String(ln.count), placeholder:"台数", inputMode:"numeric"});
-    inp.addEventListener("focus", () => { if(inp.value==="0") inp.value=""; inp.select(); });
-    inp.addEventListener("blur", () => {
-      const n = parseInt(inp.value)||0;
-      inp.value = n===0 ? "" : String(n);
-      setStock(id,field,li,"count",n);
-    });
-    inp.addEventListener("input", () => {
-      inp.value = inp.value.replace(/[^0-9]/g,"");
-    });
-
-    row.appendChild(sel);
-    row.appendChild(inp);
-    row.appendChild(span("unit","台"));
-
-    if(lines.length > 1) {
-      const rm = h("button", {className:"rm-btn"}, "×");
-      rm.addEventListener("click", () => removeLine(id,field,li));
-      row.appendChild(rm);
-    }
-    box.appendChild(row);
-  });
-
-  const addBtn = h("button", {className:"add-line-btn"}, "＋ 号数を追加");
-  addBtn.style.color = accentColor;
-  addBtn.addEventListener("click", () => addLine(id,field));
-  box.appendChild(addBtn);
-  return box;
 }
 
 // ══════════════════════════════════════
@@ -285,94 +216,18 @@ function renderPanel1() {
 // ══════════════════════════════════════
 // Panel 2: 在庫入力
 // ══════════════════════════════════════
-function renderPanel2() {
-  const p = document.getElementById("panel-2");
-  p.innerHTML="";
-
-  const note=div("info-box yellow"); note.textContent="💡 号数の目安：1年＝6号、2年＝5号、3・4年＝新3.5・新4号、5・6年＝2・3号";
-  p.appendChild(note);
-
-  STATE.rooms.forEach((r,i)=>{
-    const st=getStock(r.id);
-    const [fbg,fcol]=FLOOR_COLORS[r.floor]||["#eee","#666"];
-    const tm=TYPES[r.type]||TYPES.normal;
-    const card=div("card");
-
-    // Header
-    const hdr=div("card-header");
-    hdr.appendChild(badge(r.floor,fbg,fcol));
-    hdr.appendChild(badge(tm.label,tm.bg,tm.color));
-    const nameSpan=h("span",{}); nameSpan.style.fontWeight="700"; nameSpan.textContent="旧教室 "+r.old;
-    hdr.appendChild(nameSpan);
-    hdr.appendChild(h("span",{style:{color:"#aaa",fontSize:"12px"}},"→"));
-    const nwSpan=h("span",{style:{fontWeight:"700",color:"#2980b9"}}); nwSpan.textContent="新教室 "+(r.nw || "未設定");
-    hdr.appendChild(nwSpan);
-    if(r.students>0){
-      const stu=badge(r.students+"人","#e8f0fd","#2980b9"); stu.style.marginLeft="auto";
-      hdr.appendChild(stu);
-    }
-    card.appendChild(hdr);
-
-    // 現在の在庫
-    const sec1=div("lbl red"); sec1.textContent="📦 現在の在庫"; sec1.style.cssText="font-size:12px;font-weight:700;color:#666;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid #eee";
-    card.appendChild(sec1);
-    const grid1=div("grid2"); grid1.style.marginBottom="12px";
-    grid1.appendChild(makeLinesEditor(r.id,"deskLines","机","#c0392b"));
-    grid1.appendChild(makeLinesEditor(r.id,"chairLines","椅子","#2980b9"));
-    card.appendChild(grid1);
-
-    // 廃棄予定
-    const sec2=div(""); sec2.style.cssText="font-size:12px;font-weight:700;color:#c0392b;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid #eee";
-    sec2.textContent="🗑 廃棄予定";
-    card.appendChild(sec2);
-    const grid2=div("grid2"); grid2.style.marginBottom="12px";
-    grid2.appendChild(makeLinesEditor(r.id,"discardDeskLines","机（廃棄）","#c0392b","discard"));
-    grid2.appendChild(makeLinesEditor(r.id,"discardChairLines","椅子（廃棄）","#c0392b","discard"));
-    card.appendChild(grid2);
-
-    // 来年度の必要数（保管室・特別教室は不要）
-    if(r.type==="normal"){
-      const sec3=div(""); sec3.style.cssText="font-size:12px;font-weight:700;color:#27ae60;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid #eee";
-      sec3.textContent="✅ 来年度に必要な号数・台数";
-      card.appendChild(sec3);
-      const grid3=div("grid2");
-      grid3.appendChild(makeLinesEditor(r.id,"needDeskLines","机（必要）","#27ae60","need"));
-      grid3.appendChild(makeLinesEditor(r.id,"needChairLines","椅子（必要）","#27ae60","need"));
-      card.appendChild(grid3);
-    }
-    if(r.type==="storage"){
-      const note=div(""); note.style.cssText="margin-top:10px;background:#e8fde8;border-radius:6px;padding:8px 12px;font-size:12px;color:#27ae60;font-weight:600";
-      note.textContent="📦 余った机・椅子を入れることも、在庫を取り出して補充することもできます。";
-      card.appendChild(note);
-    }
-    p.appendChild(card);
-  });
-
-  const btnRow=div("btn-row");
-  btnRow.appendChild(h("button",{className:"btn",style:{background:"#888",color:"#fff"},onClick:()=>goTab(1)},"← 戻る"));
-  btnRow.appendChild(h("button",{className:"btn",style:{background:"#c0392b",color:"#fff"},onClick:()=>goTab(3)},"配置表を確認 →"));
-  p.appendChild(btnRow);
-}
-
-// ══════════════════════════════════════
 // Panel 3: 配置表
 // ══════════════════════════════════════
 function renderPanel3() {
   const p=document.getElementById("panel-3"); p.innerHTML="";
 
-  const sumBySize = lines => (lines||[]).reduce((totals,line) => {
-    const size=line.size || "不明";
-    totals[size]=(totals[size]||0)+(Number(line.count)||0);
-    return totals;
-  },{});
-  const calculateBySize = (stockLines, needLines, discardLines=[]) => {
-    const stock=sumBySize(stockLines), need=sumBySize(needLines), discard=sumBySize(discardLines);
-    const sizes=new Set([...Object.keys(stock),...Object.keys(need),...Object.keys(discard)]);
+  const calculateBySize = (stock, need) => {
+    const sizes=new Set([...stock.keys(), ...need.keys()]);
     const out=[], incoming=[];
     sizes.forEach(size=>{
       // 廃棄予定は、移動に使える在庫から先に除外する。
-      const available=Math.max(0,(stock[size]||0)-(discard[size]||0));
-      const required=need[size]||0;
+      const available=stock.get(size) ?? 0;
+      const required=need.get(size) ?? 0;
       if(available>required) out.push({size,count:available-required});
       if(required>available) incoming.push({size,count:required-available});
     });
@@ -381,11 +236,11 @@ function renderPanel3() {
 
   const results=STATE.rooms.map(r=>{
     const st=getStock(r.id);
-    const desk=r.type==="storage"?{out:[],incoming:[],outTotal:0,inTotal:0}:calculateBySize(st.deskLines,st.needDeskLines,st.discardDeskLines);
-    const chair=r.type==="storage"?{out:[],incoming:[],outTotal:0,inTotal:0}:calculateBySize(st.chairLines,st.needChairLines,st.discardChairLines);
+    const desk=r.type==="storage"?{out:[],incoming:[],outTotal:0,inTotal:0}:calculateBySize(usableStock(st,0),stockCounts(st.needDeskLines));
+    const chair=r.type==="storage"?{out:[],incoming:[],outTotal:0,inTotal:0}:calculateBySize(usableStock(st,1),stockCounts(st.needChairLines));
     const dOut=desk.outTotal,cOut=chair.outTotal,dIn=desk.inTotal,cIn=chair.inTotal;
-    const nd=(st.needDeskLines||[]).reduce((a,l)=>a+(l.count||0),0);
-    const nc=(st.needChairLines||[]).reduce((a,l)=>a+(l.count||0),0);
+    const nd=[...stockCounts(st.needDeskLines).values()].reduce((a,n)=>a+n,0);
+    const nc=[...stockCounts(st.needChairLines).values()].reduce((a,n)=>a+n,0);
     const w=(r.type==="normal"&&(nd>0||nc>0))?Math.max(2,Math.ceil((dOut+cOut+dIn+cIn)/8)):0;
     return {r,dOut,cOut,dIn,cIn,w,nd,nc,desk,chair};
   });
@@ -479,13 +334,16 @@ function roomPlanSignature(rooms = STATE.rooms) {
 }
 
 function planUsesOldRooms() {
-  return STATE.aiPlan && STATE.aiPlanRooms && STATE.aiPlanRooms !== roomPlanSignature();
+  return STATE.aiPlan && ((STATE.aiPlanRooms && STATE.aiPlanRooms !== roomPlanSignature()) ||
+    (STATE.aiPlanStock && STATE.aiPlanStock !== stockPlanSignature()));
 }
 
-const ROOM_PLAN_CHANGED = "教室または階段の情報が変更されました。最新の情報でAI移動計画を再生成してください。";
+const ROOM_PLAN_CHANGED = "教室、階段、または在庫の情報が変更されました。最新の情報でAI移動計画を再生成してください。";
 
 async function runAI(btn, errEl) {
+  const session = sharedSession;
   const planRooms = roomPlanSignature();
+  const planStock = stockPlanSignature();
   btn.disabled=true; btn.textContent="⏳ AI計画を作成中...";
   if(errEl){errEl.style.display="none";}
 
@@ -493,15 +351,12 @@ async function runAI(btn, errEl) {
   const storageRooms=STATE.rooms.filter(r=>r.type==="storage");
   const specialRooms=STATE.rooms.filter(r=>r.type==="special");
 
-  const desc=r=>{
-    const st=getStock(r.id);
-    const f=(lines,field)=>(st[field]||[]).filter(l=>l.count>0).map(l=>`${l.size}号×${l.count}台`).join("、")||"なし";
-    return `  現在の机：${f(st,"deskLines")}／椅子：${f(st,"chairLines")}\n  必要な机：${f(st,"needDeskLines")}／椅子：${f(st,"needChairLines")}\n  廃棄予定の机：${f(st,"discardDeskLines")}／椅子：${f(st,"discardChairLines")}`;
-  };
-  const descS=r=>{
-    const st=getStock(r.id);
-    const f=field=>(st[field]||[]).filter(l=>l.count>0).map(l=>`${l.size}号×${l.count}台`).join("、")||"なし";
-    return `  現在の在庫　机：${f("deskLines")}／椅子：${f("chairLines")}`;
+  const displayCounts = counts => [...counts].map(([size, count]) => `${size}号×${count}台`).join("、") || "未入力";
+  const describe = room => {
+    const stock = getStock(room.id);
+    return STOCK_LABELS.map((label, item) =>
+      `  ${label}｜移動可能在庫（廃棄差引済）：${displayCounts(usableStock(stock, item))}｜新年度必要数：${displayCounts(stockCounts(stock[NEED_FIELDS[item]]))}｜廃棄一覧用：${displayCounts(stockCounts(stock[DISCARD_FIELDS[item]]))}`
+    ).join("\n");
   };
 
   const layoutSection=(STATE.layoutOld||STATE.layoutNew)?
@@ -522,16 +377,16 @@ ${layoutSection}${mapSection}
   ・机 ○号 ○台 → 旧△△ へ
   ・椅子 ○号 ○台 → 旧△△ へ
 - 出発元と移動先は、旧教室として登録された名前をそのまま使うこと
-- 廃棄予定の机・椅子は移動計画に含めず最後に廃棄リストとしてまとめる
+- 移動可能在庫は廃棄差引済み。号数ごとに新年度必要数と比較し、廃棄を再度差し引かない。廃棄一覧用の台数は別にまとめる。未入力の台数は確認が必要と明記する
 - 保管室は出し入れ自由な在庫置き場。不足する教室には保管室から補充し、余りは保管室へ送る
 - 保管室でも解決できない不足は「要手配」と明記する
 - 最後に全体のポイント・注意事項と廃棄リストをまとめる
 
 【通常教室】
-${normalRooms.map(r=>`### 【${r.old}（${r.floor}）】\n${desc(r)}`).join("\n\n")}
+${normalRooms.map(r=>`### 【${r.old}（${r.floor}）】\n${describe(r)}`).join("\n\n")}
 
 【保管室（出し入れ自由な在庫置き場）】
-${storageRooms.length>0?storageRooms.map(r=>`### 【${r.old}（${r.floor}）】\n${descS(r)}`).join("\n\n"):"（なし）"}
+${storageRooms.length>0?storageRooms.map(r=>`### 【${r.old}（${r.floor}）】\n${describe(r)}`).join("\n\n"):"（なし）"}
 
 ${specialRooms.length>0?`【特別教室（移動対象外）】\n${specialRooms.map(r=>`・${r.old}（${r.floor}）`).join("\n")}`:""}
 
@@ -547,8 +402,10 @@ ${specialRooms.length>0?`【特別教室（移動対象外）】\n${specialRooms
     if(!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     if(data.error) throw new Error(data.error);
     if(!data.text) throw new Error("AIから移動計画を取得できませんでした。");
+    if (sharedSession !== session || !sharedReady) return;
     STATE.aiPlan=data.text;
     STATE.aiPlanRooms=planRooms;
+    STATE.aiPlanStock=planStock;
     saveAndSync();
     goTab(4);
   } catch(e) {
@@ -967,6 +824,7 @@ function resetAll(){
   STATE.layoutOld=INIT_LAYOUT_OLD;
   STATE.layoutNew=INIT_LAYOUT_NEW;
   STATE.aiPlanRooms="";
+  STATE.aiPlanStock="";
   saveAndSync();
   showToast("🗑 リセットしました");
 }
@@ -974,19 +832,9 @@ function resetAll(){
 // ══════════════════════════════════════
 // Init
 // ══════════════════════════════════════
-const PIN_SESSION_KEY = "desk-movement-pin-ok";
-
-function openApp() {
-  document.getElementById("pin-gate").hidden = true;
-  document.getElementById("app-shell").hidden = false;
-  setupAppControls();
-  startFirebaseSync();
-  renderPanel(1);
-}
-
 function setupAppControls() {
   document.getElementById("save-button").addEventListener("click", () => {
-    const form = document.querySelector("#panel-6.active .room-management, #panel-7.active form[data-dirty]");
+    const form = document.querySelector(".panel.active .inventory-form, #panel-6.active .room-management, #panel-7.active form[data-dirty]");
     if (form) {
       form.requestSubmit();
       return;
@@ -1001,55 +849,5 @@ function setupAppControls() {
   });
 }
 
-function setupPinGate() {
-  const form = document.getElementById("pin-form");
-  const input = document.getElementById("pin-input");
-  const error = document.getElementById("pin-error");
-
-  if (sessionStorage.getItem(PIN_SESSION_KEY) === "true") {
-    openApp();
-    return;
-  }
-
-  const submit = form.querySelector('button[type="submit"]');
-  const showError = message => {
-    error.textContent = message;
-    error.hidden = false;
-  };
-  form.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (submit.disabled) return;
-    error.hidden = true;
-    if (input.value.trim().normalize("NFKC") !== PIN_CODE) {
-      showError("PINコードが違います。");
-      input.value = "";
-      input.focus();
-      return;
-    }
-
-    const email = form.elements.email.value.trim();
-    const password = form.elements.password.value;
-    if (Boolean(email) !== Boolean(password)) {
-      showError("共有ログインにはメールアドレスとパスワードの両方を入力してください。");
-      (email ? form.elements.password : form.elements.email).focus();
-      return;
-    }
-    if (email) {
-      submit.disabled = true;
-      try {
-        await auth.signInWithEmailAndPassword(email, password);
-      } catch {
-        showError(SHARED_LOGIN_ERROR);
-        form.elements.password.focus();
-        return;
-      } finally {
-        submit.disabled = false;
-      }
-    }
-    form.reset();
-    sessionStorage.setItem(PIN_SESSION_KEY, "true");
-    openApp();
-  });
-}
-
-setupPinGate();
+setupAppControls();
+startFirebaseSync();

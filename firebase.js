@@ -13,10 +13,14 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const auth = firebase.auth();
-const SHARED_LOGIN_ERROR = "ログインできませんでした。メールアドレスとパスワード、Firebaseの認証設定を確認してください。";
+function sharedLoginMessage(error) {
+  if (error.code === "auth/too-many-requests") return "ログインの試行回数が上限に達しました。時間をおいてお試しください。";
+  if (error.code === "auth/network-request-failed") return "ログインサービスに接続できません。通信状態を確認してください。";
+  return "ログインできませんでした。共用メールアドレスとパスワードを確認してください。";
+}
+
 const sharedRef = db.ref("/plannerData");
-const stateKeys = ["rooms", "stocks", "aiPlan", "aiPlanRooms", "layoutOld", "layoutNew", "stairs"];
-const localKey = "desk-movement-local-data";
+const stateKeys = ["rooms", "stocks", "aiPlan", "aiPlanRooms", "aiPlanStock", "layoutOld", "layoutNew", "stairs"];
 let defaults;
 let savedState;
 let sharedReady = false;
@@ -32,6 +36,8 @@ function snapshotState() {
 function applyState(data) {
   Object.assign(STATE, JSON.parse(JSON.stringify(defaults)), data);
   STATE.stairs ||= {};
+  STATE.rooms = Object.values(STATE.rooms || {}).filter(Boolean);
+  STATE.stocks = Object.values(STATE.stocks || {}).filter(Boolean);
 }
 
 function syncStatus(message, online = false) {
@@ -56,7 +62,7 @@ function mergeFields(remote, before, after) {
   return merged;
 }
 
-function mergeRecords(remote, before, after) {
+function mergeRecords(remote, before, after, mergeRecord = mergeFields) {
   const existing = new Map(Object.values(remote || {}).filter(Boolean).map(item => [item.id, item]));
   const previous = new Map(before.map(item => [item.id, item]));
   const next = new Map(after.map(item => [item.id, item]));
@@ -64,8 +70,11 @@ function mergeRecords(remote, before, after) {
     if (!next.has(id)) existing.delete(id);
   }
   for (const [id, item] of next) {
-    if (!previous.has(id)) existing.set(id, item);
-    else if (existing.has(id)) existing.set(id, mergeFields(existing.get(id), previous.get(id), item));
+    if (!previous.has(id) && !existing.has(id)) existing.set(id, item);
+    else if (existing.has(id)) existing.set(id, mergeRecord(existing.get(id), previous.get(id) || {}, item));
+    else if (mergeRecord === mergeStockRecord && !sameValue(previous.get(id), item)) {
+      existing.set(id, mergeRecord({}, previous.get(id), item));
+    }
   }
   const remainingBefore = before.filter(item => next.has(item.id)).map(item => item.id);
   const remainingAfter = after.filter(item => previous.has(item.id)).map(item => item.id);
@@ -78,8 +87,12 @@ function updateSharedData(remote, before, after) {
   const data = mergeFields({...remote}, before, after);
   for (const key of ["rooms", "stocks"]) {
     if (!sameValue(before[key], after[key])) {
-      data[key] = mergeRecords(remote[key], before[key], after[key]);
+      data[key] = mergeRecords(remote[key], before[key], after[key], key === "stocks" ? mergeStockRecord : mergeFields);
     }
+  }
+  if (!sameValue(before.stocks, after.stocks)) {
+    const roomIds = new Set(Object.values(data.rooms || {}).filter(Boolean).map(room => room.id));
+    data.stocks = data.stocks.filter(stock => roomIds.has(stock.id));
   }
   data.stairs = mergeFields(remote.stairs || {}, before.stairs, after.stairs);
   data.updatedAt = Date.now();
@@ -87,11 +100,12 @@ function updateSharedData(remote, before, after) {
 }
 
 function saveAndSync() {
+  if (!auth.currentUser || !sharedReady) {
+    showToast("共有データに接続できていないため、保存できません");
+    return;
+  }
   const next = snapshotState();
-  if (!auth.currentUser) {
-    try { localStorage.setItem(localKey, JSON.stringify(next)); }
-    catch { syncStatus("端末に保存できませんでした"); }
-  } else if (sharedReady && !sameValue(savedState, next)) {
+  if (!sameValue(savedState, next)) {
     const before = savedState;
     const session = sharedSession;
     savedState = next;
@@ -109,10 +123,6 @@ function saveAndSync() {
         pendingWrites--;
         syncStatus("共有データの保存に失敗しました");
       });
-  } else if (!sharedReady) {
-    try { localStorage.setItem(localKey, JSON.stringify(next)); }
-    catch { syncStatus("端末に保存できませんでした"); }
-    showToast("共有に接続していないため、この端末に保存しました");
   }
   renderAll();
 }
@@ -135,64 +145,77 @@ function receiveSharedState(value) {
 
 function startFirebaseSync() {
   defaults = snapshotState();
-  function loadLocal() {
-    let data = {};
-    try { data = JSON.parse(localStorage.getItem(localKey)) || {}; } catch {}
-    applyState(data);
-    renderAll();
-  }
-  loadLocal();
-  syncStatus("この端末に保存");
+  const gate = document.getElementById("login-gate");
+  const shell = document.getElementById("app-shell");
+  const form = document.getElementById("login-form");
+  const submit = form.querySelector('button[type="submit"]');
+  const error = document.getElementById("login-error");
+  const setError = message => {
+    error.textContent = message;
+    error.hidden = !message;
+  };
+
   db.ref(".info/connected").on("value", snap => {
     connected = snap.val() === true;
     updateSharedStatus();
   });
-  const button = document.getElementById("shared-login");
-  const dialog = document.getElementById("shared-dialog");
-  const form = document.getElementById("shared-form");
-  const error = document.getElementById("shared-error");
-  button.addEventListener("click", () => {
-    if (auth.currentUser) {
-      if (pendingWrites) {
-        showToast("共有データの保存が終わるまでお待ちください");
-        return;
-      }
-      auth.signOut();
-    } else dialog.showModal();
-  });
-  document.getElementById("shared-cancel").addEventListener("click", () => dialog.close());
+
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    error.textContent = "";
-    const submit = form.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    setError("");
     submit.disabled = true;
     try {
       await auth.signInWithEmailAndPassword(form.elements.email.value.trim(), form.elements.password.value);
-      form.reset();
-      dialog.close();
-    } catch {
-      error.textContent = SHARED_LOGIN_ERROR;
-    } finally {
+      form.elements.password.value = "";
+    } catch (reason) {
+      setError(sharedLoginMessage(reason));
       submit.disabled = false;
     }
   });
-  auth.onAuthStateChanged(user => {
-    sharedSession++;
-    stopShared?.();
-    sharedReady = false;
-    pendingWrites = 0;
-    button.textContent = user ? "共有ログアウト" : "共有ログイン";
-    if (!user) {
-      loadLocal();
-      syncStatus("この端末に保存");
+
+  document.getElementById("shared-logout").addEventListener("click", async () => {
+    if (pendingWrites) {
+      showToast("共有データの保存が終わるまでお待ちください");
       return;
     }
-    syncStatus("共有データに接続中…");
+    try {
+      await auth.signOut();
+    } catch {
+      showToast("ログアウトできませんでした。再度お試しください");
+    }
+  });
+
+  auth.onAuthStateChanged(user => {
+    const session = ++sharedSession;
+    stopShared?.();
+    stopShared = undefined;
+    sharedReady = false;
+    pendingWrites = 0;
+    shell.hidden = true;
+    gate.hidden = false;
+    applyState({});
+    document.querySelectorAll(".panel").forEach(panel => panel.replaceChildren());
+    submit.disabled = Boolean(user);
+    if (!user) return;
+
     const listener = sharedRef.on("value", snap => {
-      if (!pendingWrites) receiveSharedState(snap.val());
+      if (session !== sharedSession || pendingWrites) return;
+      receiveSharedState(snap.val());
+      if (shell.hidden) {
+        form.reset();
+        setError("");
+        goTab(8);
+        gate.hidden = true;
+        shell.hidden = false;
+      }
     }, () => {
+      if (session !== sharedSession) return;
       sharedReady = false;
-      syncStatus("共有データのアクセス権がありません");
+      shell.hidden = true;
+      gate.hidden = false;
+      setError("この職員アカウントには共有データのアクセス権がありません。");
+      auth.signOut().catch(() => { submit.disabled = false; });
     });
     stopShared = () => sharedRef.off("value", listener);
   });
