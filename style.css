@@ -361,3 +361,24 @@ input, select, button, textarea { font-family: inherit; }
 .pin-shared input { padding:10px; font-size:16px; font-weight:500; letter-spacing:normal; text-align:left; }
 .pin-shared input + label { margin-top:10px; }
 .pin-submit:disabled { opacity:.65; cursor:wait; }
+
+.workspace-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:14px; margin-top:14px; }
+.workspace-choice { display:grid; gap:6px; text-align:left; padding:20px; border:1px solid #BCD0CB; border-radius:12px; background:#fff; color:#183c3a; cursor:pointer; }
+.workspace-choice:hover { border-color:#1c6557; background:#edf4f2; }
+.workspace-choice strong { font-size:17px; }
+.workspace-choice span, .inventory-section p { color:#536867; font-size:13px; }
+.inventory-form, .inventory-section { display:grid; gap:12px; }
+.inventory-section { padding:14px; border:1px solid #cbdad5; border-radius:10px; background:#fff; min-width:0; }
+.inventory-section h3 { color:#183c3a; font-size:17px; }
+.inventory-scroll { overflow-x:auto; }
+.inventory-table { border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed; min-width:760px; font-size:13px; }
+.inventory-table caption { text-align:left; font-weight:800; padding:0 0 5px; }
+.inventory-table th, .inventory-table td { padding:5px; border-bottom:1px solid #dce6e3; }
+.inventory-table thead, .inventory-table th { background:#edf4f2; }
+.inventory-table tr > :first-child { position:sticky; left:0; width:145px; text-align:left; overflow-wrap:anywhere; }
+.inventory-table small { display:block; color:#536867; font-weight:500; }
+.inventory-table input { width:100%; min-width:0; padding:6px 1px; border:1px solid #a6bcb6; border-radius:5px; text-align:center; font-size:16px; }
+.inventory-room-discard > summary { cursor:pointer; padding:8px; background:#edf4f2; }
+.inventory-discard-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:12px; padding:8px; }
+.inventory-discard-item, .inventory-discard-lines { display:grid; justify-items:start; gap:8px; }
+.inventory-discard-line { display:flex; flex-wrap:wrap; gap:6px; }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>机・椅子 移動計画ツール</title>
-  <link rel="stylesheet" href="style.css?v=20261130-1">
+  <link rel="stylesheet" href="style.css?v=20261130-2">
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -23,8 +23,8 @@
       <fieldset class="pin-shared">
         <legend>共有ログイン（任意）</legend>
         <p>共有データを使う場合は、職員アカウントも入力してください。</p>
-        <label for="pin-email">職員のメールアドレス</label>
-        <input id="pin-email" type="email" name="email" autocomplete="username">
+        <label for="pin-email">職員ID</label>
+        <input id="pin-email" type="text" name="staffId" maxlength="254" autocomplete="username">
         <label for="pin-password">共有ログイン用パスワード</label>
         <input id="pin-password" type="password" name="password" autocomplete="current-password">
       </fieldset>
@@ -49,7 +49,8 @@
   </div>
 
   <nav id="tabs" aria-label="作業手順">
-    <button class="tab active" data-tab="1" style="--active-color:#c0392b"><span class="tab-num">1</span>教室・人数</button>
+    <button class="tab active" data-tab="8"><span class="tab-num">⌂</span>作業選択</button>
+    <button class="tab" data-tab="1" style="--active-color:#c0392b"><span class="tab-num">1</span>教室・人数</button>
     <button class="tab" data-tab="2" style="--active-color:#c0392b"><span class="tab-num">2</span>在庫入力</button>
     <button class="tab" data-tab="3" style="--active-color:#c0392b"><span class="tab-num">3</span>配置表</button>
     <button class="tab" data-tab="4" style="--active-color:#8e44ad"><span class="tab-num">4</span>AI移動計画</button>
@@ -59,7 +60,10 @@
   </nav>
 
   <main id="main">
-    <div id="panel-1" class="panel active"></div>
+    <div id="panel-8" class="panel active"></div>
+    <div id="panel-9" class="panel"></div>
+    <div id="panel-10" class="panel"></div>
+    <div id="panel-1" class="panel"></div>
     <div id="panel-2" class="panel"></div>
     <div id="panel-3" class="panel"></div>
     <div id="panel-4" class="panel"></div>
@@ -73,7 +77,7 @@
     <form id="shared-form" class="layout-editor">
       <h2 id="shared-title">共有ログイン</h2>
       <p>学校の共有データに接続します。共有アカウントは管理者から発行されます。</p>
-      <label>メールアドレス<input class="inp" type="email" name="email" autocomplete="username" required></label>
+      <label>職員ID<input class="inp" type="text" name="staffId" maxlength="254" autocomplete="username" required></label>
       <label>パスワード<input class="inp" type="password" name="password" autocomplete="current-password" required></label>
       <p id="shared-error" role="alert"></p>
       <div class="layout-actions">
@@ -83,8 +87,9 @@
     </form>
   </dialog>
 
-  <script src="data.js"></script>
-  <script src="firebase.js?v=school-20261130-1"></script>
-  <script src="app.js?v=20261130-1"></script>
+  <script src="data.js?v=20261130-2"></script>
+  <script src="firebase.js?v=school-20261130-2"></script>
+  <script src="inventory.js?v=20261130-2"></script>
+  <script src="app.js?v=20261130-2"></script>
 </body>
 </html>

@@ -13,9 +13,37 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const auth = firebase.auth();
-const SHARED_LOGIN_ERROR = "ログインできませんでした。メールアドレスとパスワード、Firebaseの認証設定を確認してください。";
+const STAFF_LOGIN_URL = `https://asia-northeast1-${firebaseConfig.projectId}.cloudfunctions.net/staffLogin`;
+
+function sharedLoginMessage(error) {
+  if (error.code === "staff/forbidden") return "この職員アカウントには共有データのアクセス権がありません。";
+  if (error.code === "staff/rate-limit") return "ログインの試行回数が上限に達しました。時間をおいてお試しください。";
+  if (error.code === "staff/unavailable") return "職員IDの認証サービスに接続できません。管理者に連絡するか、登録済みメールアドレスを入力してください。";
+  return "ログインできませんでした。職員IDとパスワードを確認してください。";
+}
+
+async function signInShared(staffId, password) {
+  // 既存アカウントのメールアドレスでも入室できる。
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(staffId)) return auth.signInWithEmailAndPassword(staffId, password);
+  const fail = code => Object.assign(new Error(code), {code});
+  let response;
+  try {
+    response = await fetch(STAFF_LOGIN_URL, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({staffId, password})
+    });
+  } catch {
+    throw fail("staff/unavailable");
+  }
+  if (response.status === 401) throw fail("staff/invalid");
+  if (response.status === 403) throw fail("staff/forbidden");
+  if (response.status === 429) throw fail("staff/rate-limit");
+  if (!response.ok) throw fail("staff/unavailable");
+  const {token} = await response.json();
+  return auth.signInWithCustomToken(token);
+}
 const sharedRef = db.ref("/plannerData");
-const stateKeys = ["rooms", "stocks", "aiPlan", "aiPlanRooms", "layoutOld", "layoutNew", "stairs"];
+const stateKeys = ["rooms", "stocks", "aiPlan", "aiPlanRooms", "aiPlanStock", "layoutOld", "layoutNew", "stairs"];
 const localKey = "desk-movement-local-data";
 let defaults;
 let savedState;
@@ -32,6 +60,8 @@ function snapshotState() {
 function applyState(data) {
   Object.assign(STATE, JSON.parse(JSON.stringify(defaults)), data);
   STATE.stairs ||= {};
+  STATE.rooms = Object.values(STATE.rooms || {}).filter(Boolean);
+  STATE.stocks = Object.values(STATE.stocks || {}).filter(Boolean);
 }
 
 function syncStatus(message, online = false) {
@@ -56,7 +86,7 @@ function mergeFields(remote, before, after) {
   return merged;
 }
 
-function mergeRecords(remote, before, after) {
+function mergeRecords(remote, before, after, mergeRecord = mergeFields) {
   const existing = new Map(Object.values(remote || {}).filter(Boolean).map(item => [item.id, item]));
   const previous = new Map(before.map(item => [item.id, item]));
   const next = new Map(after.map(item => [item.id, item]));
@@ -64,8 +94,11 @@ function mergeRecords(remote, before, after) {
     if (!next.has(id)) existing.delete(id);
   }
   for (const [id, item] of next) {
-    if (!previous.has(id)) existing.set(id, item);
-    else if (existing.has(id)) existing.set(id, mergeFields(existing.get(id), previous.get(id), item));
+    if (!previous.has(id) && !existing.has(id)) existing.set(id, item);
+    else if (existing.has(id)) existing.set(id, mergeRecord(existing.get(id), previous.get(id) || {}, item));
+    else if (mergeRecord === mergeStockRecord && !sameValue(previous.get(id), item)) {
+      existing.set(id, mergeRecord({}, previous.get(id), item));
+    }
   }
   const remainingBefore = before.filter(item => next.has(item.id)).map(item => item.id);
   const remainingAfter = after.filter(item => previous.has(item.id)).map(item => item.id);
@@ -78,8 +111,12 @@ function updateSharedData(remote, before, after) {
   const data = mergeFields({...remote}, before, after);
   for (const key of ["rooms", "stocks"]) {
     if (!sameValue(before[key], after[key])) {
-      data[key] = mergeRecords(remote[key], before[key], after[key]);
+      data[key] = mergeRecords(remote[key], before[key], after[key], key === "stocks" ? mergeStockRecord : mergeFields);
     }
+  }
+  if (!sameValue(before.stocks, after.stocks)) {
+    const roomIds = new Set(Object.values(data.rooms || {}).filter(Boolean).map(room => room.id));
+    data.stocks = data.stocks.filter(stock => roomIds.has(stock.id));
   }
   data.stairs = mergeFields(remote.stairs || {}, before.stairs, after.stairs);
   data.updatedAt = Date.now();
@@ -167,11 +204,11 @@ function startFirebaseSync() {
     const submit = form.querySelector('[type="submit"]');
     submit.disabled = true;
     try {
-      await auth.signInWithEmailAndPassword(form.elements.email.value.trim(), form.elements.password.value);
+      await signInShared(form.elements.staffId.value.trim(), form.elements.password.value);
       form.reset();
       dialog.close();
-    } catch {
-      error.textContent = SHARED_LOGIN_ERROR;
+    } catch (reason) {
+      error.textContent = sharedLoginMessage(reason);
     } finally {
       submit.disabled = false;
     }

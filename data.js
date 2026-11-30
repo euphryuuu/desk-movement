@@ -15,12 +15,12 @@ const TYPES = {
 
 const mkStock = id => ({
   id,
-  deskLines:         [{size:"4",count:0}],
-  chairLines:        [{size:"4",count:0}],
-  needDeskLines:     [{size:"4",count:0}],
-  needChairLines:    [{size:"4",count:0}],
-  discardDeskLines:  [{size:"4",count:0}],
-  discardChairLines: [{size:"4",count:0}],
+  deskLines:         [],
+  chairLines:        [],
+  needDeskLines:     [],
+  needChairLines:    [],
+  discardDeskLines:  [],
+  discardChairLines: [],
 });
 
 const INIT_ROOMS = [
