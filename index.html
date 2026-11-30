@@ -4,32 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>机・椅子 移動計画ツール</title>
-  <link rel="stylesheet" href="style.css?v=20261130-2">
+  <link rel="stylesheet" href="style.css?v=20261130-3">
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 </head>
 <body>
-  <section id="pin-gate" class="pin-gate" aria-labelledby="pin-title">
-    <form id="pin-form" class="pin-card">
-      <div class="pin-brand">
-        <div class="pin-icon" aria-hidden="true">🪑</div>
-        <span class="pin-brand-copy">SCHOOL OPERATIONS</span>
+  <section id="login-gate" class="login-gate" aria-labelledby="login-title">
+    <form id="login-form" class="login-card">
+      <div class="login-brand">
+        <div class="login-icon" aria-hidden="true">🪑</div>
       </div>
-      <h1 id="pin-title">机・椅子 移動計画ツール</h1>
-      <p>年度替わりの準備を、チームでスムーズに。<br>PINコードを入力して作業を始めます。</p>
-      <label for="pin-input">PINコード</label>
-      <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9０-９]+" maxlength="12" required autofocus>
-      <fieldset class="pin-shared">
-        <legend>共有ログイン（任意）</legend>
-        <p>共有データを使う場合は、職員アカウントも入力してください。</p>
-        <label for="pin-email">職員ID</label>
-        <input id="pin-email" type="text" name="staffId" maxlength="254" autocomplete="username">
-        <label for="pin-password">共有ログイン用パスワード</label>
-        <input id="pin-password" type="password" name="password" autocomplete="current-password">
-      </fieldset>
-      <p id="pin-error" class="pin-error" role="alert" hidden></p>
-      <button type="submit" class="pin-submit">入室する</button>
+      <h1 id="login-title">机・椅子 移動計画ツール</h1>
+      <p>職員IDとパスワードでログインすると、学校の共有データを開けます。</p>
+      <label for="staff-id">職員ID</label>
+      <input id="staff-id" name="staffId" type="text" maxlength="128" autocapitalize="none" spellcheck="false" autocomplete="username" required autofocus>
+      <label for="staff-password">パスワード</label>
+      <input id="staff-password" name="password" type="password" autocomplete="current-password" required>
+      <p id="login-error" class="login-error" role="alert" hidden></p>
+      <button type="submit" class="login-submit" disabled>ログイン</button>
     </form>
   </section>
 
@@ -43,7 +36,7 @@
     </div>
     <div id="header-btns">
       <button class="hbtn green" id="save-button" type="button"><span aria-hidden="true">💾</span> 保存</button>
-      <button class="hbtn" id="shared-login">共有ログイン</button>
+      <button class="hbtn" id="shared-logout" type="button">ログアウト</button>
       <button class="hbtn" id="reset-button">🗑</button>
     </div>
   </div>
@@ -73,23 +66,9 @@
   </main>
   </div>
 
-  <dialog id="shared-dialog" aria-labelledby="shared-title">
-    <form id="shared-form" class="layout-editor">
-      <h2 id="shared-title">共有ログイン</h2>
-      <p>学校の共有データに接続します。共有アカウントは管理者から発行されます。</p>
-      <label>職員ID<input class="inp" type="text" name="staffId" maxlength="254" autocomplete="username" required></label>
-      <label>パスワード<input class="inp" type="password" name="password" autocomplete="current-password" required></label>
-      <p id="shared-error" role="alert"></p>
-      <div class="layout-actions">
-        <button type="submit" class="btn layout-save">ログイン</button>
-        <button type="button" id="shared-cancel" class="btn ghost">閉じる</button>
-      </div>
-    </form>
-  </dialog>
-
-  <script src="data.js?v=20261130-2"></script>
-  <script src="firebase.js?v=school-20261130-2"></script>
-  <script src="inventory.js?v=20261130-2"></script>
-  <script src="app.js?v=20261130-2"></script>
+  <script src="data.js?v=20261130-3"></script>
+  <script src="firebase.js?v=school-20261130-3"></script>
+  <script src="inventory.js?v=20261130-3"></script>
+  <script src="app.js?v=20261130-3"></script>
 </body>
 </html>

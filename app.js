@@ -341,6 +341,7 @@ function planUsesOldRooms() {
 const ROOM_PLAN_CHANGED = "教室、階段、または在庫の情報が変更されました。最新の情報でAI移動計画を再生成してください。";
 
 async function runAI(btn, errEl) {
+  const session = sharedSession;
   const planRooms = roomPlanSignature();
   const planStock = stockPlanSignature();
   btn.disabled=true; btn.textContent="⏳ AI計画を作成中...";
@@ -401,6 +402,7 @@ ${specialRooms.length>0?`【特別教室（移動対象外）】\n${specialRooms
     if(!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     if(data.error) throw new Error(data.error);
     if(!data.text) throw new Error("AIから移動計画を取得できませんでした。");
+    if (sharedSession !== session || !sharedReady) return;
     STATE.aiPlan=data.text;
     STATE.aiPlanRooms=planRooms;
     STATE.aiPlanStock=planStock;
@@ -830,16 +832,6 @@ function resetAll(){
 // ══════════════════════════════════════
 // Init
 // ══════════════════════════════════════
-const PIN_SESSION_KEY = "desk-movement-pin-ok";
-
-function openApp() {
-  document.getElementById("pin-gate").hidden = true;
-  document.getElementById("app-shell").hidden = false;
-  setupAppControls();
-  startFirebaseSync();
-  renderAll();
-}
-
 function setupAppControls() {
   document.getElementById("save-button").addEventListener("click", () => {
     const form = document.querySelector(".panel.active .inventory-form, #panel-6.active .room-management, #panel-7.active form[data-dirty]");
@@ -857,55 +849,5 @@ function setupAppControls() {
   });
 }
 
-function setupPinGate() {
-  const form = document.getElementById("pin-form");
-  const input = document.getElementById("pin-input");
-  const error = document.getElementById("pin-error");
-
-  if (sessionStorage.getItem(PIN_SESSION_KEY) === "true") {
-    openApp();
-    return;
-  }
-
-  const submit = form.querySelector('button[type="submit"]');
-  const showError = message => {
-    error.textContent = message;
-    error.hidden = false;
-  };
-  form.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (submit.disabled) return;
-    error.hidden = true;
-    if (input.value.trim().normalize("NFKC") !== PIN_CODE) {
-      showError("PINコードが違います。");
-      input.value = "";
-      input.focus();
-      return;
-    }
-
-    const staffId = form.elements.staffId.value.trim();
-    const password = form.elements.password.value;
-    if (Boolean(staffId) !== Boolean(password)) {
-      showError("共有ログインには職員IDとパスワードの両方を入力してください。");
-      (staffId ? form.elements.password : form.elements.staffId).focus();
-      return;
-    }
-    if (staffId) {
-      submit.disabled = true;
-      try {
-        await signInShared(staffId, password);
-      } catch (error) {
-        showError(sharedLoginMessage(error));
-        form.elements.password.focus();
-        return;
-      } finally {
-        submit.disabled = false;
-      }
-    }
-    form.reset();
-    sessionStorage.setItem(PIN_SESSION_KEY, "true");
-    openApp();
-  });
-}
-
-setupPinGate();
+setupAppControls();
+startFirebaseSync();
