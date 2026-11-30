@@ -143,7 +143,7 @@ function receiveSharedState(value) {
   if (!dirty) renderAll();
 }
 
-function startFirebaseSync() {
+async function startFirebaseSync() {
   defaults = snapshotState();
   const gate = document.getElementById("login-gate");
   const shell = document.getElementById("app-shell");
@@ -154,6 +154,18 @@ function startFirebaseSync() {
     error.textContent = message;
     error.hidden = !message;
   };
+
+  try {
+    await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+    if (auth.currentUser) await auth.signOut();
+  } catch {
+    setError("ログイン画面を準備できませんでした。ページを再読み込みしてください。");
+    return;
+  }
+
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) window.location.reload();
+  });
 
   db.ref(".info/connected").on("value", snap => {
     connected = snap.val() === true;
