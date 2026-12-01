@@ -51,6 +51,55 @@ function usableStock(stock, item) {
   return counts;
 }
 
+function inventorySizeOptions() {
+  return [...new Set([...SIZES.filter(size => size !== "廃棄"), ...STATE.stocks.flatMap(stock =>
+    STOCK_FIELDS.flatMap(field => [...stockCounts(stock[field]).keys()]))])];
+}
+
+function inventorySizeLabel(size) {
+  return size === "廃棄" ? size : size + "号";
+}
+
+function visibleInventorySizes(item, availableSizes) {
+  const configured = STATE.inventorySizes[CURRENT_FIELDS[item]];
+  if (!configured) return availableSizes;
+  const visible = availableSizes.filter(size => Object.values(configured).includes(size));
+  return visible.length ? visible : availableSizes;
+}
+
+function renderInventorySizeSettings() {
+  const panel = document.getElementById("panel-10");
+  const form = h("form", {className:"inventory-size-form"});
+  form.addEventListener("submit", event => event.preventDefault());
+  const notice = h("p", {className:"room-management-error", role:"alert"});
+  const options = inventorySizeOptions();
+
+  STOCK_LABELS.forEach((label, item) => {
+    const configured = visibleInventorySizes(item, options);
+    const group = h("fieldset", {className:"inventory-size-group"}, h("legend", {}, label));
+    for (const size of options) {
+      const input = h("input", {type:"checkbox", value:size});
+      input.checked = configured.includes(size);
+      group.appendChild(h("label", {}, input, inventorySizeLabel(size)));
+    }
+    group.addEventListener("change", event => {
+      const selected = [...group.querySelectorAll("input:checked")].map(input => input.value);
+      if (!selected.length) {
+        event.target.checked = true;
+        notice.textContent = `${label}の号数を1つ以上選んでください。`;
+        return;
+      }
+      notice.textContent = "";
+      STATE.inventorySizes[CURRENT_FIELDS[item]] = selected;
+      saveAndSync({preserveForm:true});
+    });
+    form.appendChild(group);
+  });
+  form.append(notice, h("button", {className:"btn layout-save", type:"button", onClick:() => goTab(9)}, "③ 数入力へ"));
+  panel.replaceChildren(h("header", {className:"layout-heading"}, h("h2", {}, "号数入力")),
+    h("p", {className:"inventory-instructions"}, "③ 数入力の表に表示する号数を選びます。選択は自動保存されます。"), form);
+}
+
 function renderInventoryPanel(panelNumber) {
   const panel = document.getElementById(`panel-${panelNumber}`);
   const all = panelNumber === 2;
@@ -69,12 +118,10 @@ function renderInventoryPanel(panelNumber) {
     }, 450);
   };
   form.addEventListener("input", markDirty);
-  const sizes = [...new Set([...SIZES.filter(size => size !== "廃棄"), ...STATE.stocks.flatMap(stock =>
-    STOCK_FIELDS.flatMap(field => [...stockCounts(stock[field]).keys()]))])];
-  const sizeLabel = size => size === "廃棄" ? size : size + "号";
+  const availableSizes = inventorySizeOptions();
   const roomLabel = (room, next) => next ? room.nw || `未設定（旧：${room.old}）` : room.old;
 
-  function countCells(room, field, item, next) {
+  function countCells(room, field, item, next, sizes) {
     if (next && room.type !== "normal") {
       return [h("td", {colspan:String(sizes.length), className:"inventory-not-applicable"}, "対象外")];
     }
@@ -82,7 +129,7 @@ function renderInventoryPanel(panelNumber) {
     const name = roomLabel(room, next);
     return sizes.map(size => {
       const input = h("input", {type:"number", min:"0", max:String(Number.MAX_SAFE_INTEGER), step:"1",
-        inputmode:"numeric", value:original.get(size) ?? "", "aria-label":`${room.floor} ${name} ${STOCK_LABELS[item]} ${sizeLabel(size)}`});
+        inputmode:"numeric", value:original.get(size) ?? "", "aria-label":`${room.floor} ${name} ${STOCK_LABELS[item]} ${inventorySizeLabel(size)}`});
       edits.push({
         roomId:room.id, field, original:new Map([[size, original.get(size)]]),
         read:() => new Map([[size, input.value === "" ? undefined : input.valueAsNumber]])
@@ -93,7 +140,8 @@ function renderInventoryPanel(panelNumber) {
 
   function countTable(item) {
     const label = STOCK_LABELS[item];
-    const sizeHeadings = group => sizes.map(size => h("th", {scope:"col", className:group}, sizeLabel(size)));
+    const sizes = all ? availableSizes : visibleInventorySizes(item, availableSizes);
+    const sizeHeadings = group => sizes.map(size => h("th", {scope:"col", className:group}, inventorySizeLabel(size)));
     const head = h("thead", {},
       h("tr", {},
         h("th", {rowspan:"2", scope:"col", className:"inventory-old-room"}, "旧教室"),
@@ -106,8 +154,8 @@ function renderInventoryPanel(panelNumber) {
     for (const room of rooms) {
       body.appendChild(h("tr", {},
         h("th", {scope:"row", className:"inventory-old-room"}, room.old, h("small", {}, room.floor)),
-        ...countCells(room, CURRENT_FIELDS[item], item, false),
-        ...(all ? [h("th", {scope:"row", className:"inventory-next"}, roomLabel(room, true)), ...countCells(room, NEED_FIELDS[item], item, true)] : []),
+        ...countCells(room, CURRENT_FIELDS[item], item, false, sizes),
+        ...(all ? [h("th", {scope:"row", className:"inventory-next"}, roomLabel(room, true)), ...countCells(room, NEED_FIELDS[item], item, true, sizes)] : []),
         h("td", {className:"inventory-discard"}, discardEditor(room, DISCARD_FIELDS[item], item))));
     }
     const column = width => h("col", {style:{width:width + "px"}});
@@ -125,8 +173,8 @@ function renderInventoryPanel(panelNumber) {
   function discardEditor(room, field, item) {
     const original = stockCounts(getStock(room.id)[field]);
     const entries = div("inventory-discard-lines");
-    function add(size = sizes[0], count = 1) {
-      const sizeSelect = schoolSelect(sizes.map(value => [value, sizeLabel(value)]), size);
+    function add(size = visibleInventorySizes(item, availableSizes)[0], count = 1) {
+      const sizeSelect = schoolSelect(availableSizes.map(value => [value, inventorySizeLabel(value)]), size);
       sizeSelect.setAttribute("aria-label", `${STOCK_LABELS[item]}の廃棄号数`);
       const choices = Array.from({length:100}, (_, index) => [String(index + 1), `${index + 1}台`]);
       if (count > 100) choices.push([String(count), `${count}台`]);
@@ -203,7 +251,7 @@ function renderInventoryPanel(panelNumber) {
 function renderWorkspacePicker() {
   document.getElementById("panel-8").replaceChildren(h("h2", {}, "作業を選ぶ"),
     div("workspace-choices",
-      h("button", {className:"workspace-choice", type:"button", onClick:() => goTab(9)},
+      h("button", {className:"workspace-choice", type:"button", onClick:() => goTab(10)},
         h("strong", {}, "机・椅子の数を入力"), h("span", {}, "教室ごとの台数と廃棄予定")),
       h("button", {className:"workspace-choice", type:"button", onClick:() => goTab(1)},
         h("strong", {}, "取りまとめ担当者用"), h("span", {}, "現在の在庫の確認と新年度の必要数"))));

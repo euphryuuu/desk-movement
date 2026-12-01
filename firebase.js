@@ -26,7 +26,7 @@ function sharedLoginMessage(error) {
 }
 
 const sharedRef = db.ref("/plannerData");
-const stateKeys = ["rooms", "stocks", "aiPlan", "aiPlanRooms", "aiPlanStock", "layoutOld", "layoutNew", "stairs"];
+const stateKeys = ["rooms", "stocks", "aiPlan", "aiPlanRooms", "aiPlanStock", "layoutOld", "layoutNew", "stairs", "inventorySizes"];
 let defaults;
 let savedState;
 let sharedReady = false;
@@ -108,6 +108,7 @@ function updateSharedData(remote, before, after) {
     const roomIds = new Set(Object.values(data.rooms || {}).filter(Boolean).map(room => room.id));
     data.stocks = data.stocks.filter(stock => roomIds.has(stock.id));
   }
+  data.inventorySizes = mergeFields(remote.inventorySizes || {}, before.inventorySizes, after.inventorySizes);
   data.stairs = mergeFields(remote.stairs || {}, before.stairs, after.stairs);
   data.updatedAt = Date.now();
   return data;
@@ -155,7 +156,7 @@ function receiveSharedState(value) {
     data.rooms ||= [];
     data.stocks ||= [];
   }
-  const editing = document.querySelector(".panel.active form[data-dirty], .panel.active .inventory-form:focus-within");
+  const editing = document.querySelector(".panel.active form[data-dirty], .panel.active .inventory-form:focus-within, .panel.active .inventory-size-form:focus-within");
   applyState(data);
   savedState = snapshotState();
   sharedReady = true;

@@ -4,6 +4,7 @@ let STATE = {
   aiPlan:     "",
   aiPlanRooms: "",
   aiPlanStock: "",
+  inventorySizes: {},
   stairs:     {},
   layoutOld:  INIT_LAYOUT_OLD,
   layoutNew:  INIT_LAYOUT_NEW,
@@ -36,13 +37,14 @@ function flushInventoryDraft() {
 function goTab(n) {
   if (n !== currentTab && !flushInventoryDraft()) return;
   currentTab = n;
-  const countOnly = n === 9;
+  const countOnly = n === 9 || n === 10;
   const picking = n === 8;
   document.getElementById("tabs").hidden = picking;
   document.getElementById("workspace-back").hidden = !countOnly;
   document.getElementById("reset-button").hidden = picking || countOnly;
   document.querySelectorAll(".tab").forEach(tab => {
-    tab.hidden = countOnly ? Number(tab.dataset.tab) !== 9 : Number(tab.dataset.tab) === 9;
+    const countTab = tab.dataset.tab === "9" || tab.dataset.tab === "10";
+    tab.hidden = countOnly !== countTab;
   });
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", +t.dataset.tab === n));
   document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
@@ -53,6 +55,7 @@ function renderAll() { renderPanel(currentTab); }
 function renderPanel(n) {
   if(n===1) renderPanel1();
   if(n===2 || n===9) renderInventoryPanel(n);
+  if(n===10) renderInventorySizeSettings();
   if(n===8) renderWorkspacePicker();
   if(n===3) renderPanel3();
   if(n===4) renderPanel4();
@@ -842,6 +845,7 @@ function resetAll(){
   STATE.layoutNew=INIT_LAYOUT_NEW;
   STATE.aiPlanRooms="";
   STATE.aiPlanStock="";
+  STATE.inventorySizes={};
   saveAndSync();
   showToast("🗑 リセットしました");
 }

@@ -387,3 +387,9 @@ input, select, button, textarea { font-family: inherit; }
 
 .save-status { color:#b9e7ca; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .save-status:empty { display:none; }
+
+.inventory-size-form { display:grid; justify-items:start; gap:14px; margin-top:14px; }
+.inventory-size-group { width:100%; min-width:0; display:flex; flex-wrap:wrap; gap:8px; border:1px solid #cbdad5; border-radius:10px; padding:10px 12px 14px; background:#fff; }
+.inventory-size-group legend { padding:0 5px; color:#183c3a; font-weight:800; }
+.inventory-size-group label { display:flex; align-items:center; gap:5px; min-height:42px; padding:5px 10px; border:1px solid #cbdad5; border-radius:6px; cursor:pointer; }
+.inventory-size-group label:has(input:checked) { color:#183c3a; background:#e5f3ee; border-color:#8eb8aa; }
