@@ -13,10 +13,16 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const auth = firebase.auth();
+const SHARED_LOGIN_ALIAS_EMAIL = "GHYW-00003924@higashiyamato.ed.jp";
+
+function sharedLoginEmail(input) {
+  const value = input.trim();
+  return value.normalize("NFKC").toLowerCase() === "higashi@" ? SHARED_LOGIN_ALIAS_EMAIL : value;
+}
 function sharedLoginMessage(error) {
   if (error.code === "auth/too-many-requests") return "ログインの試行回数が上限に達しました。時間をおいてお試しください。";
   if (error.code === "auth/network-request-failed") return "ログインサービスに接続できません。通信状態を確認してください。";
-  return "ログインできませんでした。共用メールアドレスとパスワードを確認してください。";
+  return "ログインできませんでした。ログインIDまたは共用メールアドレスと、パスワードを確認してください。";
 }
 
 const sharedRef = db.ref("/plannerData");
@@ -189,10 +195,15 @@ async function startFirebaseSync() {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (submit.disabled) return;
+    const email = sharedLoginEmail(form.elements.email.value);
+    if (!email) {
+      setError("共用メールアドレスを入力してください。");
+      return;
+    }
     setError("");
     submit.disabled = true;
     try {
-      await auth.signInWithEmailAndPassword(form.elements.email.value.trim(), form.elements.password.value);
+      await auth.signInWithEmailAndPassword(email, form.elements.password.value);
       form.elements.password.value = "";
     } catch (reason) {
       setError(sharedLoginMessage(reason));

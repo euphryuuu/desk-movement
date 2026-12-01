@@ -16,9 +16,9 @@
         <div class="login-icon" aria-hidden="true">🪑</div>
       </div>
       <h1 id="login-title">机・椅子 移動計画ツール</h1>
-      <p>共用メールアドレスとパスワードでログインすると、学校の共有データを開けます。</p>
-      <label for="shared-email">共用メールアドレス</label>
-      <input id="shared-email" name="email" type="email" maxlength="254" autocapitalize="none" spellcheck="false" autocomplete="username" required autofocus>
+      <p>ログインIDまたは共用メールアドレスとパスワードでログインすると、学校の共有データを開けます。</p>
+      <label for="shared-email">ログインIDまたは共用メールアドレス</label>
+      <input id="shared-email" name="email" type="text" maxlength="254" autocapitalize="none" spellcheck="false" autocomplete="username" required autofocus>
       <label for="staff-password">パスワード</label>
       <input id="staff-password" name="password" type="password" autocomplete="current-password" required>
       <p id="login-error" class="login-error" role="alert" hidden></p>
@@ -69,7 +69,7 @@
   </div>
 
   <script src="data.js?v=20261130-4"></script>
-  <script src="firebase.js?v=school-20261201-1"></script>
+  <script src="firebase.js?v=school-20261201-2"></script>
   <script src="inventory.js?v=20261201-1"></script>
   <script src="app.js?v=20261201-1"></script>
 </body>
