@@ -28,6 +28,14 @@ let connected = false;
 let pendingWrites = 0;
 let stopShared;
 let sharedSession = 0;
+const saveTime = new Intl.DateTimeFormat("ja-JP", {
+  timeZone:"Asia/Tokyo", hour:"2-digit", minute:"2-digit", hourCycle:"h23"
+});
+
+function setSaveStatus(message) {
+  document.getElementById("save-status").textContent = message;
+}
+
 
 function snapshotState() {
   return JSON.parse(JSON.stringify(Object.fromEntries(stateKeys.map(key => [key, STATE[key]]))));
@@ -99,7 +107,7 @@ function updateSharedData(remote, before, after) {
   return data;
 }
 
-function saveAndSync() {
+function saveAndSync({preserveForm = false} = {}) {
   if (!auth.currentUser || !sharedReady) {
     showToast("共有データに接続できていないため、保存できません");
     return;
@@ -110,21 +118,27 @@ function saveAndSync() {
     const session = sharedSession;
     savedState = next;
     pendingWrites++;
+    setSaveStatus("保存中…");
     updateSharedStatus();
     sharedRef.transaction(remote => updateSharedData(remote || defaults, before, next), undefined, false)
       .then(result => {
         if (session !== sharedSession) return;
         pendingWrites--;
-        if (!pendingWrites) receiveSharedState(result.snapshot.val());
+        if (!pendingWrites) {
+          receiveSharedState(result.snapshot.val());
+          setSaveStatus("自動保存 " + saveTime.format(new Date()));
+        }
         updateSharedStatus();
       })
       .catch(() => {
         if (session !== sharedSession) return;
         pendingWrites--;
+        if (savedState === next) savedState = before;
+        setSaveStatus("保存できませんでした");
         syncStatus("共有データの保存に失敗しました");
       });
   }
-  renderAll();
+  if (!preserveForm) renderAll();
 }
 
 function receiveSharedState(value) {
@@ -135,12 +149,12 @@ function receiveSharedState(value) {
     data.rooms ||= [];
     data.stocks ||= [];
   }
-  const dirty = document.querySelector(".panel.active form[data-dirty]");
+  const editing = document.querySelector(".panel.active form[data-dirty], .panel.active .inventory-form:focus-within");
   applyState(data);
   savedState = snapshotState();
   sharedReady = true;
   updateSharedStatus();
-  if (!dirty) renderAll();
+  if (!editing) renderAll();
 }
 
 async function startFirebaseSync() {
@@ -187,6 +201,7 @@ async function startFirebaseSync() {
   });
 
   document.getElementById("shared-logout").addEventListener("click", async () => {
+    if (!flushInventoryDraft()) return;
     if (pendingWrites) {
       showToast("共有データの保存が終わるまでお待ちください");
       return;
@@ -204,6 +219,7 @@ async function startFirebaseSync() {
     stopShared = undefined;
     sharedReady = false;
     pendingWrites = 0;
+    setSaveStatus("");
     shell.hidden = true;
     gate.hidden = false;
     applyState({});

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>机・椅子 移動計画ツール</title>
-  <link rel="stylesheet" href="style.css?v=20261130-5">
+  <link rel="stylesheet" href="style.css?v=20261201-1">
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -36,6 +36,7 @@
     </div>
     <div id="header-btns">
       <button class="hbtn" id="workspace-back" type="button" hidden>作業選択に戻る</button>
+      <span id="save-status" class="save-status" role="status"></span>
       <button class="hbtn green" id="save-button" type="button"><span aria-hidden="true">💾</span> 保存</button>
       <button class="hbtn" id="shared-logout" type="button">ログアウト</button>
       <button class="hbtn" id="reset-button">🗑</button>
@@ -68,8 +69,8 @@
   </div>
 
   <script src="data.js?v=20261130-4"></script>
-  <script src="firebase.js?v=school-20261130-6"></script>
-  <script src="inventory.js?v=20261130-5"></script>
-  <script src="app.js?v=20261130-5"></script>
+  <script src="firebase.js?v=school-20261201-1"></script>
+  <script src="inventory.js?v=20261201-1"></script>
+  <script src="app.js?v=20261201-1"></script>
 </body>
 </html>

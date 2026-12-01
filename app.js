@@ -25,7 +25,16 @@ function showToast(msg) {
 // Tabs
 // ══════════════════════════════════════
 let currentTab = 8;
+function flushInventoryDraft() {
+  const draft = document.querySelector(".panel.active .inventory-form[data-dirty]");
+  if (!draft) return true;
+  if (!draft.reportValidity()) return false;
+  draft.requestSubmit();
+  return !draft.dataset.dirty;
+}
+
 function goTab(n) {
+  if (n !== currentTab && !flushInventoryDraft()) return;
   currentTab = n;
   const countOnly = n === 9;
   const picking = n === 8;

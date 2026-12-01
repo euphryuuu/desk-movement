@@ -59,7 +59,15 @@ function renderInventoryPanel(panelNumber) {
   const form = h("form", {className:"inventory-form"});
   const notice = h("p", {className:"room-management-error", role:"alert"});
   const edits = [];
-  const markDirty = () => { form.dataset.dirty = "true"; notice.textContent = ""; };
+  let saveTimer;
+  const markDirty = () => {
+    form.dataset.dirty = "true";
+    notice.textContent = "";
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (form.closest(".panel.active") && form.checkValidity()) form.requestSubmit();
+    }, 450);
+  };
   form.addEventListener("input", markDirty);
   const sizes = [...new Set([...SIZES.filter(size => size !== "廃棄"), ...STATE.stocks.flatMap(stock =>
     STOCK_FIELDS.flatMap(field => [...stockCounts(stock[field]).keys()]))])];
@@ -148,14 +156,16 @@ function renderInventoryPanel(panelNumber) {
       }}, "＋ 廃棄を追加"));
   }
 
-  form.append(h("p", {className:"inventory-instructions"}, "現在の台数は廃棄予定分も含めて入力します。空欄は未確認、0は確認済みです。"),
+  form.append(h("p", {className:"inventory-instructions"}, "現在の台数は廃棄予定分も含めて入力します。空欄は未確認、0は確認済みです。入力は自動で保存されます。"),
     ...STOCK_LABELS.map((_, item) => countTable(item)));
 
   form.addEventListener("submit", event => {
     event.preventDefault();
+    clearTimeout(saveTimer);
     const changes = new Map();
-    for (const {roomId, field, original, read} of edits) {
-      const next = read();
+    const currentValues = edits.map(edit => edit.read());
+    for (const [index, {roomId, field, original}] of edits.entries()) {
+      const next = currentValues[index];
       for (const size of new Set([...original.keys(), ...next.keys()])) {
         const value = next.get(size);
         if (value === original.get(size)) continue;
@@ -178,8 +188,9 @@ function renderInventoryPanel(panelNumber) {
       if (stock) Object.assign(stock, data);
       else STATE.stocks.push({id, ...data});
     }
-    saveAndSync();
-    showToast(changes.size ? "入力内容を反映しました" : "保存する変更はありません");
+    edits.forEach((edit, index) => { edit.original = currentValues[index]; });
+    delete form.dataset.dirty;
+    saveAndSync({preserveForm:true});
   });
   form.append(notice, h("button", {type:"submit", className:"btn layout-save"}, "変更を保存"));
   panel.replaceChildren(h("header", {className:"layout-heading"}, h("h2", {},
