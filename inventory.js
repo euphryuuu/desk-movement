@@ -51,9 +51,11 @@ function usableStock(stock, item) {
   return counts;
 }
 
-function inventorySizeOptions() {
-  return [...new Set([...SIZES.filter(size => size !== "廃棄"), ...STATE.stocks.flatMap(stock =>
-    STOCK_FIELDS.flatMap(field => [...stockCounts(stock[field]).keys()]))])];
+function inventorySizeOptions(item) {
+  const order = Object.values(STATE.inventorySizes[CURRENT_FIELDS[item] + "Order"] || {});
+  const fields = [CURRENT_FIELDS[item], DISCARD_FIELDS[item], NEED_FIELDS[item]];
+  return [...new Set([...order, ...SIZES.filter(size => size !== "廃棄"), ...STATE.stocks.flatMap(stock =>
+    fields.flatMap(field => [...stockCounts(stock[field]).keys()]))])];
 }
 
 function inventorySizeLabel(size) {
@@ -72,9 +74,8 @@ function renderInventorySizeSettings() {
   const form = h("form", {className:"inventory-size-form"});
   form.addEventListener("submit", event => event.preventDefault());
   const notice = h("p", {className:"room-management-error", role:"alert"});
-  const options = inventorySizeOptions();
-
   STOCK_LABELS.forEach((label, item) => {
+    const options = inventorySizeOptions(item);
     const configured = visibleInventorySizes(item, options);
     const group = h("fieldset", {className:"inventory-size-group"}, h("legend", {}, label));
     for (const size of options) {
@@ -93,11 +94,37 @@ function renderInventorySizeSettings() {
       STATE.inventorySizes[CURRENT_FIELDS[item]] = selected;
       saveAndSync({preserveForm:true});
     });
+    const name = h("input", {className:"inp", maxlength:"24", placeholder:"例：新2.5"});
+    const position = schoolSelect([
+      ["", "先頭"], ...options.map(size => [size, inventorySizeLabel(size) + "の後"])
+    ], options.at(-1));
+    const add = h("button", {className:"btn ghost", type:"button", onClick:() => {
+      const size = name.value.normalize("NFKC").trim().replace(/号$/, "").trim();
+      const ordered = inventorySizeOptions(item);
+      if (!size || /[\s<>｜|]/.test(size) || size === "廃棄") {
+        notice.textContent = `${label}の号数を入力してください（例：新2.5）。`;
+        name.focus();
+        return;
+      }
+      if (ordered.some(existing => existing.normalize("NFKC") === size)) {
+        notice.textContent = `${label}の${inventorySizeLabel(size)}はすでにあります。`;
+        name.focus();
+        return;
+      }
+      const visible = visibleInventorySizes(item, ordered);
+      ordered.splice(position.value ? ordered.indexOf(position.value) + 1 : 0, 0, size);
+      STATE.inventorySizes[CURRENT_FIELDS[item] + "Order"] = ordered;
+      STATE.inventorySizes[CURRENT_FIELDS[item]] = ordered.filter(entry => entry === size || visible.includes(entry));
+      saveAndSync();
+    }}, "号数を追加");
+    group.appendChild(div("inventory-size-add",
+      h("label", {}, "新しい号数", name),
+      h("label", {}, "挿入位置", position), add));
     form.appendChild(group);
   });
   form.append(notice, h("button", {className:"btn layout-save", type:"button", onClick:() => goTab(9)}, "③ 数入力へ"));
   panel.replaceChildren(h("header", {className:"layout-heading"}, h("h2", {}, "号数入力")),
-    h("p", {className:"inventory-instructions"}, "③ 数入力の表に表示する号数を選びます。選択は自動保存されます。"), form);
+    h("p", {className:"inventory-instructions"}, "③ 数入力に表示する号数を選びます。新しい号数は、挿入位置を指定して追加できます。"), form);
 }
 
 function renderInventoryPanel(panelNumber) {
@@ -118,7 +145,6 @@ function renderInventoryPanel(panelNumber) {
     }, 450);
   };
   form.addEventListener("input", markDirty);
-  const availableSizes = inventorySizeOptions();
   const roomLabel = (room, next) => next ? room.nw || `未設定（旧：${room.old}）` : room.old;
 
   function countCells(room, field, item, next, sizes) {
@@ -140,6 +166,7 @@ function renderInventoryPanel(panelNumber) {
 
   function countTable(item) {
     const label = STOCK_LABELS[item];
+    const availableSizes = inventorySizeOptions(item);
     const sizes = all ? availableSizes : visibleInventorySizes(item, availableSizes);
     const sizeHeadings = group => sizes.map(size => h("th", {scope:"col", className:group}, inventorySizeLabel(size)));
     const head = h("thead", {},
@@ -171,6 +198,7 @@ function renderInventoryPanel(panelNumber) {
   }
 
   function discardEditor(room, field, item) {
+    const availableSizes = inventorySizeOptions(item);
     const original = stockCounts(getStock(room.id)[field]);
     const entries = div("inventory-discard-lines");
     function add(size = visibleInventorySizes(item, availableSizes)[0], count = 1) {

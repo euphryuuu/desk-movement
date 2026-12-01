@@ -393,3 +393,7 @@ input, select, button, textarea { font-family: inherit; }
 .inventory-size-group legend { padding:0 5px; color:#183c3a; font-weight:800; }
 .inventory-size-group label { display:flex; align-items:center; gap:5px; min-height:42px; padding:5px 10px; border:1px solid #cbdad5; border-radius:6px; cursor:pointer; }
 .inventory-size-group label:has(input:checked) { color:#183c3a; background:#e5f3ee; border-color:#8eb8aa; }
+
+.inventory-size-group .inventory-size-add { display:flex; flex-wrap:wrap; align-items:end; gap:8px; flex-basis:100%; border-top:1px solid #e1eae7; padding-top:10px; margin-top:4px; }
+.inventory-size-group .inventory-size-add label { display:grid; padding:0; border:0; font-size:12px; }
+.inventory-size-add .inp { width:125px; }

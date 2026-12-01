@@ -518,9 +518,9 @@ function parseAIPlan(aiPlan){
     const hm=stripped.match(/^【([^】（(→]+?)[（(]([^)）]+)[)）][^】]*】/);
     if(hm){if(cur)list.push(cur);cur={name:hm[1].trim(),floor:hm[2].trim(),moves:[],rawLines:[]};return;}
     if(!cur)return;
-    const m1=line.match(/[・•\-]\s*(机|椅子)\s+([0-9新.]+号)\s+([0-9]+)台\s*[→]\s*(.+?)(?:\s*へ\s*[。]?)?$/);
+    const m1=line.match(/[・•\-]\s*(机|椅子)\s+([^\s]+?号)\s+([0-9]+)台\s*[→]\s*(.+?)(?:\s*へ\s*[。]?)?$/);
     if(m1){cur.moves.push({item:m1[1],size:m1[2],count:m1[3],dest:cleanDest(m1[4])});return;}
-    const m2=line.match(/[・•\-]\s*(机|椅子)\s*([0-9新.]+号)\s*([0-9]+)台\s*[→]\s*(.+?)(?:\s*へ\s*[。]?)?$/);
+    const m2=line.match(/[・•\-]\s*(机|椅子)\s*([^\s]+?号)\s*([0-9]+)台\s*[→]\s*(.+?)(?:\s*へ\s*[。]?)?$/);
     if(m2){cur.moves.push({item:m2[1],size:m2[2],count:m2[3],dest:cleanDest(m2[4])});return;}
     if(line.trim())cur.rawLines.push(line.trim());
   });
