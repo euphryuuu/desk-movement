@@ -50,6 +50,9 @@ function goTab(n) {
   document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
   document.getElementById(`panel-${n}`).classList.add("active");
   renderPanel(n);
+  if (picking) requestAnimationFrame(() => {
+    if (currentTab === 8) window.scrollTo(0, 0);
+  });
 }
 function renderAll() { renderPanel(currentTab); }
 function renderPanel(n) {

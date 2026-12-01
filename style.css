@@ -397,3 +397,15 @@ input, select, button, textarea { font-family: inherit; }
 .inventory-size-group .inventory-size-add { display:flex; flex-wrap:wrap; align-items:end; gap:8px; flex-basis:100%; border-top:1px solid #e1eae7; padding-top:10px; margin-top:4px; }
 .inventory-size-group .inventory-size-add label { display:grid; padding:0; border:0; font-size:12px; }
 .inventory-size-add .inp { width:125px; }
+
+@media (max-width:767px), (hover:none) and (pointer:coarse) {
+  #panel-8 .workspace-choices { grid-template-columns:minmax(0,1fr); }
+  #panel-8 .workspace-choice { min-height:106px; align-content:center; width:100%; }
+  #panel-8 .workspace-choice strong { font-size:clamp(18px,4.8vw,23px); }
+  #panel-8 .workspace-choice span { font-size:14px; }
+}
+@media (max-width:420px) {
+  #header { gap:8px; padding-inline:12px; }
+  #header-left { min-width:0; }
+  #header-btns { flex:none; max-width:50%; justify-content:flex-end; }
+}
