@@ -19,22 +19,52 @@ function countLines(counts) {
   return [...counts].map(([size, count]) => ({size, count, confirmed:true}));
 }
 
-function mergeStockRecord(remote, before, after) {
-  const merged = {...remote, id:after.id};
-  for (const field of STOCK_FIELDS) {
-    const oldCounts = stockCounts(before[field]);
-    const newCounts = stockCounts(after[field]);
-    const changed = [...new Set([...oldCounts.keys(), ...newCounts.keys()])]
-      .filter(size => oldCounts.get(size) !== newCounts.get(size));
-    if (!changed.length) continue;
-    const current = stockCounts(remote[field]);
-    for (const size of changed) {
-      if (newCounts.has(size)) current.set(size, newCounts.get(size));
-      else current.delete(size);
+function stockInputCounts(stock, field) {
+  const item = CURRENT_FIELDS.indexOf(field);
+  return item < 0 ? stockCounts(stock[field]) : usableStock(stock, item);
+}
+
+function stockWithEdits(stock, edits) {
+  const result = {...stock};
+  const apply = (counts, changes) => {
+    for (const [size, value] of changes || []) {
+      if (value === undefined) counts.delete(size);
+      else counts.set(size, value);
     }
-    merged[field] = countLines(current);
+    return counts;
+  };
+
+  for (const field of [...DISCARD_FIELDS, ...NEED_FIELDS]) {
+    if (edits[field]) result[field] = countLines(apply(stockCounts(stock[field]), edits[field]));
   }
-  return merged;
+  for (const [item, field] of CURRENT_FIELDS.entries()) {
+    const discardField = DISCARD_FIELDS[item];
+    const touched = new Set([...(edits[field]?.keys() || []), ...(edits[discardField]?.keys() || [])]);
+    if (!touched.size) continue;
+    const usable = apply(usableStock(stock, item), edits[field]);
+    const discarded = stockCounts(result[discardField]);
+    const gross = stockCounts(stock[field]);
+    // Stored inventory includes discards so older clients can still read it.
+    for (const size of touched) {
+      if (usable.has(size)) gross.set(size, usable.get(size) + (discarded.get(size) ?? 0));
+      else gross.delete(size);
+    }
+    result[field] = countLines(gross);
+  }
+  return result;
+}
+
+function mergeStockRecord(remote, before, after) {
+  const edits = {};
+  for (const field of STOCK_FIELDS) {
+    const oldCounts = stockInputCounts(before, field);
+    const newCounts = stockInputCounts(after, field);
+    for (const size of new Set([...oldCounts.keys(), ...newCounts.keys()])) {
+      if (oldCounts.get(size) === newCounts.get(size)) continue;
+      (edits[field] ||= new Map()).set(size, newCounts.get(size));
+    }
+  }
+  return stockWithEdits({...remote, id:after.id}, edits);
 }
 
 function stockPlanSignature() {
@@ -151,11 +181,11 @@ function renderInventoryPanel(panelNumber) {
     if (next && room.type !== "normal") {
       return [h("td", {colspan:String(sizes.length), className:"inventory-not-applicable"}, "対象外")];
     }
-    const original = stockCounts(getStock(room.id)[field]);
+    const original = stockInputCounts(getStock(room.id), field);
     const name = roomLabel(room, next);
     return sizes.map(size => {
       const input = h("input", {type:"number", min:"0", max:String(Number.MAX_SAFE_INTEGER), step:"1",
-        inputmode:"numeric", value:original.get(size) ?? "", "aria-label":`${room.floor} ${name} ${STOCK_LABELS[item]} ${inventorySizeLabel(size)}`});
+        inputmode:"numeric", value:original.get(size) ?? "", "aria-label":`${room.floor} ${name} ${STOCK_LABELS[item]} ${inventorySizeLabel(size)} ${next ? "新年度の必要数" : "使用できる現在の在庫"}`});
       edits.push({
         roomId:room.id, field, original:new Map([[size, original.get(size)]]),
         read:() => new Map([[size, input.value === "" ? undefined : input.valueAsNumber]])
@@ -172,7 +202,7 @@ function renderInventoryPanel(panelNumber) {
     const head = h("thead", {},
       h("tr", {},
         h("th", {rowspan:"2", scope:"col", className:"inventory-old-room"}, "旧教室"),
-        h("th", {colspan:String(sizes.length), scope:"colgroup", className:"inventory-current"}, "現在の在庫"),
+        h("th", {colspan:String(sizes.length), scope:"colgroup", className:"inventory-current"}, "使用できる現在の在庫"),
         all ? h("th", {colspan:String(sizes.length + 1), scope:"colgroup", className:"inventory-next"}, "新年度の必要数") : null,
         h("th", {rowspan:"2", scope:"col", className:"inventory-discard"}, "廃棄予定")),
       h("tr", {}, ...sizeHeadings("inventory-current"),
@@ -232,7 +262,7 @@ function renderInventoryPanel(panelNumber) {
       }}, "＋ 廃棄を追加"));
   }
 
-  form.append(h("p", {className:"inventory-instructions"}, "現在の台数は廃棄予定分も含めて入力します。空欄は未確認、0は確認済みです。入力は自動で保存されます。"),
+  form.append(h("p", {className:"inventory-instructions"}, "使用できる台数を在庫欄に、廃棄する台数を右端の廃棄予定欄に入力します。空欄は未確認、0は確認済みです。入力は自動で保存されます。"),
     ...STOCK_LABELS.map((_, item) => countTable(item)));
 
   form.addEventListener("submit", event => {
@@ -252,17 +282,15 @@ function renderInventoryPanel(panelNumber) {
         }
         if (!changes.has(roomId)) changes.set(roomId, {});
         const fields = changes.get(roomId);
-        fields[field] ||= stockCounts(getStock(roomId)[field]);
-        if (value === undefined) fields[field].delete(size);
-        else fields[field].set(size, value);
+        (fields[field] ||= new Map()).set(size, value);
       }
     }
     if (changes.size && STATE.aiPlan && !STATE.aiPlanStock) STATE.aiPlanStock = stockPlanSignature();
     for (const [id, fields] of changes) {
       const stock = STATE.stocks.find(entry => entry.id === id);
-      const data = Object.fromEntries(Object.entries(fields).map(([field, counts]) => [field, countLines(counts)]));
+      const data = stockWithEdits(stock || {id}, fields);
       if (stock) Object.assign(stock, data);
-      else STATE.stocks.push({id, ...data});
+      else STATE.stocks.push(data);
     }
     edits.forEach((edit, index) => { edit.original = currentValues[index]; });
     delete form.dataset.dirty;
