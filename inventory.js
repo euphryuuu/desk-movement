@@ -307,7 +307,7 @@ function renderInventoryPanel(panelNumber) {
 function renderWorkspacePicker() {
   document.getElementById("panel-8").replaceChildren(h("h2", {}, "作業を選ぶ"),
     div("workspace-choices",
-      h("button", {className:"workspace-choice", type:"button", onClick:() => goTab(10)},
+      h("button", {className:"workspace-choice", type:"button", onClick:() => goTab(9)},
         h("strong", {}, "机・椅子の数を入力"), h("span", {}, "教室ごとの台数と廃棄予定")),
       h("button", {className:"workspace-choice", type:"button", onClick:() => goTab(1)},
         h("strong", {}, "取りまとめ担当者用"), h("span", {}, "現在の在庫の確認と新年度の必要数"))));
