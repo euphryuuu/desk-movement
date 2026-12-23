@@ -399,7 +399,7 @@ ${layoutSection}${mapSection}
   ### 【旧教室の名前（校舎・階）】
   ・机 ○号 ○台 → 旧△△ へ
   ・椅子 ○号 ○台 → 旧△△ へ
-- 出発元と移動先は、旧教室として登録された名前をそのまま使うこと
+- 出発元と移動先は旧教室として登録された名前を使うこと。移動先は「旧教室の名前（校舎・階）」の形式にすること。各移動は搬出元の欄に一度だけ記載すること
 - 移動可能在庫は廃棄差引済み。号数ごとに新年度必要数と比較し、廃棄を再度差し引かない。廃棄一覧用の台数は別にまとめる。未入力の台数は確認が必要と明記する
 - 保管室は出し入れ自由な在庫置き場。不足する教室には保管室から補充し、余りは保管室へ送る
 - 保管室でも解決できない不足は「要手配」と明記する
@@ -531,6 +531,86 @@ function parseAIPlan(aiPlan){
   return list.filter(r=>r.moves.length>0||r.rawLines.some(l=>l.length>2));
 }
 
+function buildPosterInventory(sheets, rooms = STATE.rooms) {
+  const normalize = value => value.normalize("NFKC").trim();
+  const roomKeys = rooms.map(room => ({
+    room, name:normalize(room.old), floor:normalize(room.floor)
+  }));
+  const resolve = (name, floor) => {
+    const key = normalize(name);
+    const matches = roomKeys.filter(entry => floor
+      ? entry.name === key && entry.floor === normalize(floor)
+      : entry.name === key || `${entry.name}(${entry.floor})` === key);
+    return matches.length === 1 ? matches[0].room : undefined;
+  };
+  const balances = new Map(rooms.map(room => {
+    const stock = getStock(room.id);
+    return [room.id, STOCK_LABELS.map((_, item) => {
+      const current = usableStock(stock, item);
+      const required = stockCounts(stock[NEED_FIELDS[item]]);
+      return {current, changes:new Map(), required};
+    })];
+  }));
+  const uncertainItems = new Set();
+  const matchedRooms = new Map();
+
+  for (const sheet of sheets) {
+    const source = resolve(sheet.name, sheet.floor);
+    if (source) matchedRooms.set(sheet, source);
+    for (const line of sheet.rawLines) {
+      if (!/→|⇒/.test(line)) continue;
+      STOCK_LABELS.forEach((label, item) => {
+        if (line.includes(label)) uncertainItems.add(item);
+      });
+    }
+    for (const move of sheet.moves) {
+      const item = STOCK_LABELS.indexOf(move.item);
+      if (/^廃棄(?:$|予定$|場所$)/.test(normalize(move.dest))) continue;
+      const destination = resolve(move.dest);
+      const count = Number(move.count);
+      if (!source || !destination || !Number.isSafeInteger(count)) {
+        uncertainItems.add(item);
+        continue;
+      }
+      const size = move.size.slice(0, -1);
+      const adjust = (room, delta) => {
+        const changes = balances.get(room.id)[item].changes;
+        changes.set(size, (changes.get(size) ?? 0) + delta);
+      };
+      adjust(source, -count);
+      adjust(destination, count);
+    }
+  }
+  return {balances, uncertainItems, matchedRooms};
+}
+
+function posterInventorySummary(room, inventory) {
+  const summary = h("section", {className:"poster-inventory"}, h("h4", {}, "移動後に残る台数（予定）"));
+  inventory.balances.get(room.id).forEach(({current, changes, required}, item) => {
+    const sizes = new Set([...current.keys(), ...changes.keys(), ...required.keys()]);
+    const quantities = [];
+    const unknown = [];
+    let total = 0;
+    for (const size of sizes) {
+      const count = current.get(size) + (changes.get(size) ?? 0);
+      if (!Number.isSafeInteger(count) || count < 0) {
+        unknown.push(inventorySizeLabel(size));
+        continue;
+      }
+      total += count;
+      quantities.push(`${inventorySizeLabel(size)} ${count}台`);
+    }
+    const needsReview = !sizes.size || unknown.length > 0 || inventory.uncertainItems.has(item);
+    const details = [...quantities];
+    if (unknown.length) details.push(`${unknown.join("・")}は要確認`);
+    if (inventory.uncertainItems.has(item)) details.push("移動先・移動指示を要確認");
+    summary.appendChild(div("poster-inventory-item",
+      h("strong", {}, `${STOCK_LABELS[item]} ${needsReview ? "要確認" : total + "台"}`),
+      details.length ? h("small", {}, details.join(" ／ ")) : null));
+  });
+  return summary;
+}
+
 function renderPanel5(){
   const p=document.getElementById("panel-5"); p.innerHTML="";
   const box=div("info-box green");
@@ -539,21 +619,36 @@ function renderPanel5(){
 
   const outdated = planUsesOldRooms();
   const aiSheets = outdated ? [] : parseAIPlan(STATE.aiPlan);
+  const inventory = buildPosterInventory(aiSheets);
+  const sheets = [...aiSheets];
+  if (!outdated && (aiSheets.length || /移動(?:は)?(?:ありません|不要|なし)/.test(STATE.aiPlan))) {
+    const listed = new Set([...inventory.matchedRooms.values()].map(room => room.id));
+    for (const room of orderedRooms()) {
+      if (room.type === "storage" || listed.has(room.id)) continue;
+      const sheet = {name:room.old, floor:room.floor, moves:[], rawLines:[]};
+      inventory.matchedRooms.set(sheet, room);
+      sheets.push(sheet);
+    }
+  }
 
-  if(!aiSheets.length){
+
+  if(!sheets.length){
     const note=div("info-box yellow"); note.textContent=outdated ? ROOM_PLAN_CHANGED : "AI移動計画から教室ごとの指示を読み取れませんでした。④のAI移動計画を確認してください。";
     p.appendChild(note);
   } else {
     const countEl=div(""); countEl.style.cssText="font-size:13px;color:#555;margin-bottom:12px";
-    countEl.textContent=`全${aiSheets.length}教室分を作成しました。`;
+    countEl.textContent=`全${sheets.length}教室分を作成しました。`;
     p.appendChild(countEl);
 
-    aiSheets.forEach(sh=>{
+    sheets.forEach(sh=>{
       const card=div("poster-card");
       const roomName=div("poster-room");
       roomName.textContent=sh.name;
       if(sh.floor) roomName.appendChild(h("span",{style:{fontSize:"12px",fontWeight:"400",color:"#888",marginLeft:"8px"}},`(${sh.floor})`));
       card.appendChild(roomName);
+      const room = inventory.matchedRooms.get(sh);
+      if (room && room.type !== "storage") card.appendChild(posterInventorySummary(room, inventory));
+
 
       if(sh.moves.length>0){
         sh.moves.forEach((mv,j)=>{
@@ -567,6 +662,7 @@ function renderPanel5(){
           card.appendChild(row);
         });
       } else {
+        if (!sh.rawLines.length) card.appendChild(div("poster-dest", "この教室からの搬出指示はありません。"));
         sh.rawLines.filter(l=>!/現在|必要|在庫|ポイント|注意|※/.test(l)).forEach(l=>{
           const el=div(""); el.style.cssText="font-size:13px;color:#333;margin-bottom:4px;line-height:1.6";
           el.textContent=l; card.appendChild(el);
@@ -578,12 +674,12 @@ function renderPanel5(){
 
   const btnRow=div("btn-row");
   btnRow.appendChild(h("button",{className:"btn",style:{background:"#888",color:"#fff"},onClick:()=>goTab(4)},"← AI計画に戻る"));
-  if (aiSheets.length) btnRow.appendChild(h("button",{className:"btn",style:{background:"#27ae60",color:"#fff"},onClick:()=>window.print()},"🖨 印刷・PDF保存"));
+  if (sheets.length) btnRow.appendChild(h("button",{className:"btn",style:{background:"#27ae60",color:"#fff"},onClick:()=>window.print()},"🖨 印刷・PDF保存"));
   p.appendChild(btnRow);
 
   const hint=div(""); hint.style.cssText="background:#f0f7f0;border-radius:8px;padding:10px 14px;font-size:12px;color:#555;margin-top:12px";
   hint.innerHTML="💡 「印刷・PDF保存」→ 印刷ダイアログで送信先を <strong>PDFに保存</strong> にするとPDFファイルになります。";
-  if (aiSheets.length) p.appendChild(hint);
+  if (sheets.length) p.appendChild(hint);
 }
 
 // ══════════════════════════════════════

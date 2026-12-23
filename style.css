@@ -409,3 +409,9 @@ input, select, button, textarea { font-family: inherit; }
   #header-left { min-width:0; }
   #header-btns { flex:none; max-width:50%; justify-content:flex-end; }
 }
+
+.poster-inventory { border:1px solid #b6cfc5; border-radius:8px; padding:10px 12px; margin-bottom:14px; }
+.poster-inventory h4 { font-size:14px; margin-bottom:5px; }
+.poster-inventory-item { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 10px; padding:3px 0; }
+.poster-inventory-item strong { min-width:76px; }
+.poster-inventory-item small { color:#384f49; font-size:12px; }
